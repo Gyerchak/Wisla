@@ -217,7 +217,7 @@ void Game::drawMap(QPainter &p) {
             double x = (r.kind == Farm ? 42. : 10.) / mpp;
             double y = x * tilt() * .78;
             Line base{at + P(-x, -y), at + P(x, -y), at + P(x, y), at + P(-x, y), at + P(-x, -y)};
-            int levels = r.kind == Housing || r.kind == Office ? std::array{2, 6, 16}[r.scale - 1] : 2;
+            int levels = r.kind == Housing || r.kind == Office ? r.storeys() : 2;
             if (r.kind == Park || r.kind == Farm) {
                 p.setPen(QPen(ink, 1));
                 p.setBrush(r.kind == Park ? Color("#509c62") : Color("#dcbd68"));
@@ -318,7 +318,7 @@ void Game::drawStructures(QPainter &p) {
     for (int pass = 0; pass < 2; pass++)
         for (auto b : blocks) {
             auto l = line(b->foot);
-            int levels = b->floors ? clamp(b->floors, 1, 80) : 2;
+            int levels = b->levels();
             double lift = levels * 3.15 * (1 - tilt()) * 1.6 / mpp;
             if (!pass) {
                 p.setPen(Qt::NoPen);
@@ -326,13 +326,7 @@ void Game::drawStructures(QPainter &p) {
                 p.drawPolygon(l.translated(lift * .66, lift * .29));
                 continue;
             }
-            auto seed = int(b->bounds.x() + b->bounds.y());
-            int st = b->use == 105 && levels >= 7  ? 4
-                     : b->use == 101               ? 2
-                     : levels < 4 && seed % 3 == 0 ? 0
-                     : levels >= 9                 ? 3
-                     : seed % 2                    ? 1
-                                                   : 5;
+            int st = b->style();
             vector<Line> holes;
             for (auto &hole : b->holes)
                 holes.push_back(line(hole));

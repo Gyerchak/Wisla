@@ -203,6 +203,7 @@ void Game::chooseTool(int k) {
     draft.clear();
     moving = -1;
     style = 0;
+    floors = 0;
     scale = 1;
     curve = chain = false;
     selectedProject = -1;
@@ -225,7 +226,7 @@ void Game::tick() {
     auto t = clock.elapsed();
     int dt = clamp(int(t - last), 0, 120);
     last = t;
-    if (!setup && !confirm && !help && !installPrompt && !accounts && speed) {
+    if (!setup && !confirm && !help && !installPrompt && !accounts && !ledger && speed) {
         carry += dt * speed;
         if (carry >= 2500) {
             carry -= 2500;
@@ -294,9 +295,15 @@ int Game::pick(P p, bool ownedOnly) const {
                 limit = d;
             }
         };
-        if (!route(r.kind))
-            test(r.line.first());
-        else
+        if (!route(r.kind)) {
+            const P base = r.line.first();
+            if ((r.kind == Housing || r.kind == Office) && mpp < 3) {
+                // Invert the roof projection used by drawMap, including tilt.
+                P roof = base + P(0, r.storeys() * 3.2 * (1 - tilt()) * 1.6 / tilt());
+                test(project(p, base, roof));
+            } else
+                test(base);
+        } else
             for (int i = 1; i < r.line.size(); i++)
                 test(project(p, r.line[i - 1], r.line[i]));
     }
@@ -307,6 +314,7 @@ Project Game::preview(bool ghost) const {
     p.kind = tool;
     p.scale = scale;
     p.style = style;
+    p.floors = floors;
     p.line = draft;
     if (ghost)
         p.line << snapped(world(pointer));
@@ -427,6 +435,7 @@ void Game::mapClick(P at) {
             lot.kind = tool;
             lot.scale = scale;
             lot.style = style;
+            lot.floors = floors;
             QString error;
             for (P site : sites) {
                 lot.line = {site};
@@ -445,6 +454,7 @@ void Game::mapClick(P at) {
         b.kind = tool;
         b.scale = scale;
         b.style = style;
+        b.floors = floors;
         b.line = {p};
         QString error = w.build(b);
         if (error.isEmpty()) {
@@ -520,7 +530,9 @@ void Game::wheelEvent(QWheelEvent *e) {
 void Game::keyPressEvent(QKeyEvent *e) {
     int k = e->key();
     if (k == Qt::Key_Escape) {
-        if (accounts)
+        if (ledger)
+            ledger = false;
+        else if (accounts)
             accounts = false;
         else if (confirm || help || installPrompt || stats)
             confirm = help = installPrompt = stats = false;
@@ -537,6 +549,8 @@ void Game::keyPressEvent(QKeyEvent *e) {
             invalidate();
         } else if (!setup)
             confirm = true;
+    } else if (ledger) {
+        return;
     } else if (search) {
         if (k == Qt::Key_Backspace)
             query.chop(1);

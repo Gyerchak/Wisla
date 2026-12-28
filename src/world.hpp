@@ -1,4 +1,5 @@
 #pragma once
+#include "housing.hpp"
 #include <QtCore>
 #include <QtGui/QImage>
 #include <QtGui/QPainterPath>
@@ -139,6 +140,10 @@ struct Town {
     double rent = 1, wage = 1;
     double residentialArea = 0, workArea = 0;
     int structures = 0;
+    housing::Stock baseHomes, publicHomes, stockHomes;
+    housing::Occupancy occupancy;
+    double dwellingFactor = 1;
+    bool surveyed = false, statistical = false;
     double homes = 0, jobs = 0, access = 0, activity = 0, appeal = 0, migration = 0, change = 0, exported = 0;
     double crop = 0, trees = 0, river = 0, grade = 0;
     int downstream = -1;
@@ -151,6 +156,9 @@ struct Project {
     bool original = false;
     double served = 1, peak = 0;
     int service = 1, payer = 0;
+    housing::Counts unitStart{};
+    int floors = 0;
+    int storeys() const { return floors ? floors : housing::defaultFloors(scale); }
     QString ref;
     Line line;
 };
@@ -176,6 +184,7 @@ struct World {
     vector<Budget> budgets;
     QHash<QString, int> budgetIndex;
     void initBudgets();
+    void initHousing();
     Jurisdiction jurisdiction(QString code) const;
     Jurisdiction location(P p) const;
     int payerFor(const Project &p) const;

@@ -1,10 +1,14 @@
 # Wisła · Poland
 
-A country-scale prototype about connecting Polish settlements. The national simulation advances one month at a time. Opening a local area gives you its roads, building tools and optional moving traffic. You can close it without losing projects or interrupting the rest of the country.
+Wisła is a **C++23** transport and economy game built with Qt 6. The engine, interface and housing simulation run natively. Python is used for data preparation and release tooling. The national simulation advances one month at a time. Opening a local area gives you its roads, building tools and optional moving traffic. You can close it without losing projects or interrupting the rest of the country.
 
 ![Wisła Poland starting map](docs/start.png)
 
 **[National view](docs/start.png) · [Warszawa](docs/warszawa.png) · [Przeworsk](docs/przeworsk.png) · [Route building](docs/construction.png) · [National accounts](docs/statistics.png)**
+
+## Housing
+
+Choose **Homes** to set a style and 1–30 floors. **District → Housing** opens the household browser. **N → Housing ledger** compares the district with Poland. Everyone sharing an overcrowded dwelling receives a quality-of-life penalty. [Capacities, screenshots, data sources and modelling assumptions](docs/housing.md)
 
 ## Government finances
 
@@ -12,7 +16,7 @@ Press **F2** or click the treasury. Manage separate budgets for the selected mun
 
 ## Play
 
-[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate [Poland-2026.1.wmap](https://github.com/Gyerchak/Wisla/releases/download/v0.1.0/Poland-2026.1.wmap) download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
+[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate [Poland-2026.1.wmap](https://github.com/Gyerchak/Wisla/releases/download/v0.2.0/Poland-2026.1.wmap) download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
 
 | System | Package |
 |---|---|
@@ -83,6 +87,6 @@ python3 settlements/verify.py
 python3 settlements/test_expand.py
 ```
 
-The three CTest cases cover the engine, offscreen UI and government finances. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
+The four CTest cases cover housing, the world simulation, the offscreen UI and government finances. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Terrain produced using Copernicus WorldDEM-30. Land cover © ESA WorldCover project 2021. Detailed notices are included in [geography/README.md](geography/README.md).

@@ -6,7 +6,7 @@ on:
         description: Numeric release version
         type: string
         required: true
-        default: '0.1.0'
+        default: '0.2.0'
       stage:
         description: Upload verified packages to the existing draft
         type: boolean

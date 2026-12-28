@@ -14,6 +14,17 @@ struct Feature {
     double width = 0;
     QString name;
     R bounds;
+    int levels() const { return floors ? clamp(floors, 1, 80) : 2; }
+    int style() const {
+        int seed = int(bounds.x() + bounds.y());
+        if (use == 105 && levels() >= 7)
+            return 4;
+        if (use == 101)
+            return 2;
+        if (levels() < 4 && seed % 3 == 0)
+            return 0;
+        return levels() >= 9 ? 3 : seed % 2 ? 1 : 5;
+    }
 };
 struct CellStore {
     using Key = std::pair<int, int>;
@@ -62,6 +73,15 @@ struct Game : QWidget {
     int firstMatch = -1;
     Line rowSites(P end) const;
     void national(QPainter &);
+    bool ledger = false, ledgerNational = false;
+    int ledgerBin = 0, ledgerUnit = 0, floors = 0;
+    void housingLedger(QPainter &);
+    void showHomes(bool country = false) {
+        ledger = true;
+        ledgerNational = country;
+        ledgerBin = ledgerUnit = 0;
+        update();
+    }
     bool accounts = false;
     int fiscalTier = State;
     QString grantNotice;

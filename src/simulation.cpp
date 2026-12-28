@@ -251,6 +251,8 @@ void World::reset(bool existing) {
             towns.push_back(t);
         }
     }
+    if (existing)
+        initHousing();
     initBudgets();
     for (auto v : readJson("transport/links.json").array()) {
         auto o = v.toObject();
@@ -310,14 +312,22 @@ int World::found(P pos) {
     return int(towns.size() - 1);
 }
 void World::rebuild(bool topology) {
-    for (auto &t : towns)
+    for (auto &t : towns) {
         t.units.fill(0);
+        t.publicHomes = {};
+    }
     for (auto &p : projects)
         if (!route(p.kind)) {
             auto &t = towns.at(p.owner);
-            double units =
-                p.kind == Housing || p.kind == Office ? std::array{1., 4., 12.}[p.scale - 1] : p.scale;
-            t.units[p.kind] += units;
+            if (p.kind == Housing) {
+                const auto block = housing::design(p.style, p.storeys());
+                for (int i = 0; i < 4; i++)
+                    p.unitStart[i] = t.baseHomes.units[i] + t.publicHomes.units[i];
+                t.publicHomes += block;
+                t.units[Housing] += block.dwellings();
+            } else {
+                t.units[p.kind] += p.kind == Office ? p.storeys() / 2. : p.scale;
+            }
         }
     if (topology || towns.size() > graph.nodes.size())
         graph.build(towns, projects);
@@ -335,11 +345,12 @@ void World::assess() {
         const int tax = taxRate(t);
         const double countyServices = budgets[t.gov[County]].effectiveness();
         const double nationalServices = budgets[0].effectiveness();
-        // BDOT gross floor areas moderate the estimated spare capacity, not GUS headcounts.
-        double vacancy =
-            t.residentialArea ? clamp(.04 + (t.residentialArea / t.base - 49.) * .0015, .018, .112) : .044;
+        t.stockHomes = t.baseHomes;
+        t.stockHomes += t.publicHomes;
+        t.stockHomes += housing::privateStock(int(t.privateHomes), !t.rural);
+        t.occupancy = housing::occupy(t.stockHomes, qRound(t.pop));
         double intensity = t.workArea ? clamp((t.workArea / t.base - 11.) * .007, -.035, .09) : 0.;
-        t.homes = t.base * (1 + vacancy) + t.privateHomes + u[Housing] * 28;
+        t.homes = t.stockHomes.capacity();
         t.jobs = t.base * ((t.rural ? .395 : .498) + intensity) + t.privateJobs + u[Office] * 24 +
                  u[Mill] * 125 + u[Farm] * 22 + u[Station] * 32;
         double d = std::max(100., t.pop);
@@ -363,6 +374,7 @@ void World::assess() {
                       .11 * t.quality + .08 * t.trees + park - industrial + .15 * (countyServices - 1) +
                       .1 * (nationalServices - 1) - (tax - 18) * .006 + .07 * (t.wage - t.rent),
                   0., 1.);
+        t.appeal = std::max(0., t.appeal - t.occupancy.penalty);
         pop += t.pop;
         passengers += t.activity;
         cargo += t.exported;
@@ -406,16 +418,20 @@ void World::tick() {
             std::min(t.pop * .02, (t.base > 0 ? t.outflow : t.pop * .002) * clamp(1.7 - t.appeal, .45, 2.));
         double natural = t.base > 0 ? t.natural * t.pop / t.base : t.pop * .0002;
         double abroad = t.foreign + (t.appeal - .73) * t.pop * .00023;
+        // Households may double up under demand. Comfort limits reduce
+        // arrivals instead of erasing people once a town fills up.
+        double room = std::max(0., t.homes - t.pop);
+        double pressure = clamp((t.pop - t.homes) / std::max(1., t.homes), 0., 1.);
+        double extra = .04 * t.homes * std::exp(-12 * pressure);
         if (!t.base && t.homes > 0)
-            abroad =
-                std::min(std::max(0., t.homes - t.pop), 2. + .035 * t.jobs + .03 * t.homes) * (.3 + t.appeal);
-        abroad = clamp(abroad, -.02 * t.pop, std::max(0., t.homes - t.pop));
+            abroad = std::min(room + extra, 2. + .035 * t.jobs + .03 * t.homes) * (.3 + t.appeal);
+        abroad = clamp(abroad, -.02 * t.pop, room + extra);
         netAbroad += abroad;
         t.migration = abroad - out;
         t.change = t.migration + natural;
         leaving += out;
         weight[i] = (t.inflow + .001 * t.jobs) * std::pow(.2 + t.appeal, 3) *
-                    clamp((t.homes - t.pop) / std::max(1., t.homes) * 22, 0., 1.);
+                    clamp((room * 22 + extra) / std::max(1., t.homes), 0., 1.);
         weights += weight[i];
     }
     for (int i = 0; i < int(towns.size()); i++) {
@@ -443,6 +459,11 @@ void World::tick() {
 double World::cost(const Project &p) const {
     double c = items[p.kind].price * (route(p.kind) ? length(p.line) * .001 : 1.);
     c *= 1 + (1 - plan * .01) * (costIndex - 1);
+    if (p.kind == Housing || p.kind == Office) {
+        const double n = p.storeys();
+        // Keep the two-storey starter price, with higher structural costs above eight floors.
+        return c * (.35 + .325 * n) * (1 + .015 * std::max(0., n - 8));
+    }
     return c *
            (p.scale == 1   ? 1.
             : p.scale == 2 ? 1.8
@@ -456,6 +477,12 @@ QString World::build(Project p, bool batch) {
     int oldCount = int(towns.size());
     if (p.kind < Road || p.kind > Park || p.scale < 1 || p.scale > 3 || p.line.isEmpty())
         return "Invalid project";
+    if (p.style < 0 || p.style > 5 || p.floors < 0 || p.floors > 30)
+        return "Invalid building design";
+    if (p.kind == Housing || p.kind == Office)
+        p.floors = p.storeys();
+    else
+        p.floors = 0;
     if (route(p.kind)) {
         if (p.line.size() < 2 || length(p.line) < 12)
             return "Extend the route at least 12 m";
@@ -539,11 +566,11 @@ QJsonObject World::state() const {
             QJsonArray path;
             for (P a : p.line)
                 path.append(pairJson(a));
-            builds.append(QJsonArray{p.kind, p.scale, p.style, p.owner, p.cost, p.ref, path});
+            builds.append(QJsonArray{p.kind, p.scale, p.style, p.owner, p.cost, p.ref, path, p.floors});
         }
     for (double x : history)
         h.append(x);
-    return {{"version", 2},        {"finance", finances()}, {"service", service}, {"costIndex", costIndex},
+    return {{"version", 3},        {"finance", finances()}, {"service", service}, {"costIndex", costIndex},
             {"existing", settled}, {"home", home},          {"month", month},     {"materials", materials},
             {"plan", plan},        {"towns", districts},    {"projects", builds}, {"history", h},
             {"abroad", netAbroad}, {"change", change},      {"invest", invest}};
@@ -562,7 +589,8 @@ bool World::load(QString path) {
     } catch (...) {
         return false;
     }
-    if (data["version"] != 1 && data["version"] != 2)
+    const int version = data["version"].toInt();
+    if (version < 1 || version > 3)
         return false;
     auto d = data["towns"].toArray();
     auto projs = data["projects"].toArray();
@@ -571,7 +599,8 @@ bool World::load(QString path) {
         return false;
     for (int i = 0; i < d.size(); i++) {
         auto a = d[i].toArray();
-        if (a.size() != 10 || a[3].toDouble(-1) < 0)
+        if (a.size() != 10 || a[3].toDouble(-1) < 0 || a[3].toDouble() > 100000000 || a[4].toDouble(-1) < 0 ||
+            a[4].toDouble() > 100000000)
             return false;
         if (i < 3203 && a[0].toString() != towns.at(i).code)
             return false;
@@ -579,7 +608,7 @@ bool World::load(QString path) {
     vector<Project> builds;
     for (auto v : projs) {
         auto a = v.toArray();
-        if (a.size() != 7)
+        if (a.size() != 8 && (version == 3 || a.size() != 7))
             return false;
         Project p;
         p.kind = a[0].toInt();
@@ -589,12 +618,16 @@ bool World::load(QString path) {
         p.cost = a[4].toDouble();
         p.ref = a[5].toString();
         p.line = geometry(a[6].toArray());
+        bool building = p.kind == Housing || p.kind == Office;
+        p.floors = a.size() == 8 ? a[7].toInt(-1) : building ? housing::defaultFloors(p.scale) : 0;
+        if (building ? p.floors < 1 || p.floors > 30 : p.floors != 0)
+            return false;
         if (p.kind < Road || p.kind > Park || p.scale < 1 || p.scale > 3 || p.style < 0 || p.style > 5 ||
             (route(p.kind) ? p.line.size() < 2 : (p.owner < 0 || p.owner >= d.size() || p.line.size() != 1)))
             return false;
         builds.push_back(p);
     }
-    if (data["version"] == 2 && !validFinances(data["finance"].toObject(), 4 + builds.size()))
+    if (version >= 2 && !validFinances(data["finance"].toObject(), 4 + builds.size()))
         return false;
     reset(data["existing"].toBool());
     for (int i = 0; i < d.size(); i++) {

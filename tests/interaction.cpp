@@ -34,6 +34,16 @@ void Game::runTest() {
         throw std::runtime_error("start click failed");
     notice.clear();
     frame("country");
+    click({177, 297});
+    if (!ledger || ledgerNational)
+        throw std::runtime_error("district ledger");
+    frame("households");
+    click({W / 2 - 480 + 831, H / 2 - 319 + 39});
+    if (!ledgerNational)
+        throw std::runtime_error("Poland ledger");
+    frame("national-housing");
+    ledger = false;
+    frame("country");
     click({180, 531});
     if (!local)
         throw std::runtime_error("local click failed");
@@ -136,11 +146,18 @@ void Game::runTest() {
     toggleLocal();
     chooseTool(Housing);
     scale = 2;
+    frame("floor-design");
+    click({W / 2 - 223 + 390, H - 256 + 23});
+    if (floors != 7)
+        throw std::runtime_error("floor increment");
+    frame("seven-floors");
     rows = true;
     mapClick(anchor());
     mapClick(anchor() + P(119., 0));
     if (w.projects.size() != 9)
         throw std::runtime_error("row tool");
+    if (w.projects.back().storeys() != 7 || w.towns[selected].publicHomes.floors != 35)
+        throw std::runtime_error("wrong row storeys");
     chooseTool(Office);
     mapClick(anchor() + P(50., 60));
     chooseTool(Road);
@@ -155,4 +172,11 @@ void Game::runTest() {
     mpp = .38;
     invalidate();
     frame("new-town");
+    auto &district = w.towns[selected];
+    district.pop = district.homes + 10;
+    w.assess();
+    showHomes();
+    frame("crowding");
+    if (district.occupancy.penalty <= 0)
+        throw std::runtime_error("missing crowding penalty");
 }

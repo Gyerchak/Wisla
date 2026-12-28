@@ -385,7 +385,22 @@ void Game::panel(QPainter &p) {
              "Storeys         " + (b.floors ? num(b.floors) : QString("Unknown")), 15, ink);
         text(p, {x + 23, y + 346, 285, 30}, "KŚT code      " + (b.use ? num(b.use) : QString("Unknown")), 15,
              ink);
-        text(p, {x + 23, y + 380, 285, 25}, "Occupancy is modelled by district.", 12, muted);
+        if (b.use == 110) {
+            auto plan = housing::surveyed(b.style(), b.levels(), size);
+            auto code = w.districts.codeAt(b.bounds.center());
+            const Town *place = nullptr;
+            for (const auto &candidate : w.towns) {
+                if (code.isEmpty() || !candidate.code.startsWith(code))
+                    continue;
+                if (!place || dist(candidate.pos, b.bounds.center()) < dist(place->pos, b.bounds.center()))
+                    place = &candidate;
+            }
+            int homes = std::max(1, qRound((place ? place->dwellingFactor : 1.) * plan.dwellings()));
+            auto places = qRound(double(plan.capacity()) * homes / std::max(1, plan.dwellings()));
+            text(p, {x + 23, y + 379, 285, 25},
+                 "Est. " + num(homes) + " homes   ·   " + num(places) + " places", 14, teal, 680);
+        } else
+            text(p, {x + 23, y + 380, 285, 25}, "No residential capacity", 12, muted);
         btn(p, {x + 20, y + 423, 285, 42}, "Back to district", [this] { inspected.reset(); }, true, IBack);
         return;
     }
@@ -457,7 +472,31 @@ void Game::panel(QPainter &p) {
                                 "165% capacity, 185% upkeep"}[i]);
         } else {
             row(167, "District", w.towns[pr.owner].name);
-            row(202, "Tier", num(pr.scale));
+            if (pr.kind == Housing || pr.kind == Office) {
+                row(202, "Floors", num(pr.storeys()));
+                if (pr.kind == Housing) {
+                    auto stock = housing::design(pr.style, pr.storeys());
+                    row(272, "Dwellings / places", num(stock.dwellings()) + "  /  " + num(stock.capacity()),
+                        teal);
+                    row(305, "Up to 1 / 2 / 3 / 5",
+                        num(stock.units[0]) + " / " + num(stock.units[1]) + " / " + num(stock.units[2]) +
+                            " / " + num(stock.units[3]));
+                    const auto &owner = w.towns[pr.owner];
+                    const auto living =
+                        housing::buildingShare(owner.stockHomes, owner.occupancy, pr.unitStart, stock);
+                    row(335, "Residents / crowded",
+                        num(living.population()) + " / " + num(living.affectedTotal()),
+                        living.affectedTotal() ? Color("#a7442e") : teal);
+                    btn(
+                        p, {left, y + 371, 285, 37}, "Housing ledger",
+                        [this] {
+                            selected = w.projects[selectedProject].owner;
+                            showHomes();
+                        },
+                        false, Housing);
+                }
+            } else
+                row(202, "Tier", num(pr.scale));
             row(237, "Build cost", "zł " + num(pr.cost) + " m");
         }
         btn(
@@ -484,7 +523,9 @@ void Game::panel(QPainter &p) {
         text(p, {left, y + 149, 202, 40}, num(t.pop), 27, ink, 740);
         text(p, {left + 180, y + 152, 104, 30}, signedNum(t.change) + " / mo", 12,
              t.change < 0 ? Color("#b55336") : teal, 650, right);
-        row(202, "Housing capacity", num(t.homes));
+        btn(
+            p, {left, y + 193, 285, 33}, "Housing   ·   " + num(t.homes) + " places   ›",
+            [this] { showHomes(); }, false, Housing, "View dwellings, crowding and living conditions");
         row(231, "Jobs", num(t.jobs));
         row(260, "Net migration", signedNum(t.migration));
         row(289, "Daily trips", num(t.activity));
@@ -599,6 +640,7 @@ void Game::toolbox(QPainter &p) {
     sample.kind = tool;
     sample.scale = scale;
     sample.style = style;
+    sample.floors = floors;
     sample.line = {{0, 0}, {1000, 0}};
     text(p, {bx + 126, by + 10, 154, 25},
          "zł " + QString::number(w.cost(sample), 'f', 1) + " m" + (route(tool) ? " / km" : ""), 13, teal,
@@ -606,8 +648,26 @@ void Game::toolbox(QPainter &p) {
     const QStringList levels = tool == Road   ? titles[1]
                                : tool == Rail ? QStringList{"Single", "Double", "Express"}
                                               : QStringList{"Low", "Medium", "High"};
-    for (int k = 0; k < 3; k++)
-        btn(p, {bx + 292 + k * 96, by + 9, 92, 29}, levels[k], [this, k] { scale = k + 1; }, scale == k + 1);
+    if (tool == Housing || tool == Office) {
+        const int n = sample.storeys();
+        btn(p, {bx + 248, by + 9, 37, 30}, "−", [this, n] { floors = std::max(1, n - 1); });
+        text(p, {bx + 286, by + 9, 88, 30}, num(n) + (n == 1 ? " floor" : " floors"), 14, ink, 700, mid);
+        btn(p, {bx + 375, by + 9, 37, 30}, "+", [this, n] { floors = std::min(30, n + 1); });
+        for (int k = 0; k < 3; k++) {
+            int preset = housing::defaultFloors(k + 1);
+            btn(
+                p, {bx + 429 + 66 * k, by + 9, 61, 30}, num(preset) + " F",
+                [this, k] {
+                    scale = k + 1;
+                    floors = 0;
+                },
+                n == preset, -1, "Set floor count");
+        }
+    } else
+        for (int k = 0; k < 3; k++)
+            btn(
+                p, {bx + 292 + k * 96, by + 9, 92, 29}, levels[k], [this, k] { scale = k + 1; },
+                scale == k + 1);
     btn(p, {bx + 642, by + 9, 32, 29}, "", [this] { chooseTool(Inspect); }, false, IClose);
     if (route(tool)) {
         for (int k = 0; k < 3; k++) {
@@ -650,10 +710,24 @@ void Game::toolbox(QPainter &p) {
                 draft.clear();
             },
             rows);
-        text(p, {bx + 316, by + 95, 356, 33},
-             rows ? "Choose two points  ·  32 m spacing" : "Click to place a building", 13, muted);
-        for (int k = 0; k < 6; k++)
-            btn(p, {bx + 16 + k * 110, by + 50, 105, 34}, styles[k], [this, k] { style = k; }, style == k);
+        if (tool == Housing) {
+            auto block = housing::design(style, sample.storeys());
+            text(p, {bx + 316, by + 91, 356, 23},
+                 num(block.dwellings()) + " homes   ·   " + num(block.capacity()) + " places per building",
+                 14, teal, 680);
+            text(p, {bx + 316, by + 113, 356, 21},
+                 rows ? "Choose two points   ·   32 m spacing" : "Click to place   ·   312 m² footprint", 12,
+                 muted);
+        } else
+            text(p, {bx + 316, by + 95, 356, 33},
+                 rows ? "Choose two points  ·  32 m spacing" : "Click to place a building", 13, muted);
+        for (int k = 0; k < 6; k++) {
+            auto plan = housing::design(k, sample.storeys());
+            btn(
+                p, {bx + 16 + k * 110, by + 50, 105, 34}, styles[k], [this, k] { style = k; }, style == k, -1,
+                tool == Housing ? num(plan.dwellings()) + " homes   ·   " + num(plan.capacity()) + " places"
+                                : QString());
+        }
     } else
         text(p, {bx + 17, by + 50, 630, 35}, QString(items[tool].help) + "    /    Click a site to build", 14,
              muted, 550);
@@ -735,6 +809,10 @@ void Game::viewTools(QPainter &p) {
          600, right);
 }
 void Game::popup(QPainter &p) {
+    if (ledger) {
+        housingLedger(p);
+        return;
+    }
     if (accounts) {
         budgetWindow(p);
         return;
@@ -1050,8 +1128,9 @@ void Game::national(QPainter &p) {
             invalidate();
         });
     }
-    text(p, {x + 26, y + 550, 691, 28},
-         "Demand is shown at peak sections. The top bar counts trips and tonnes served.", 12, muted, 580);
+    text(p, {x + 26, y + 550, 452, 28}, "Routes show peak demand. The top bar shows trips served.", 12, muted,
+         580);
+    btn(p, {x + 505, y + 544, 207, 40}, "Housing ledger", [this] { showHomes(true); }, true, Housing);
 }
 
 void Game::showBudget(int tier) {

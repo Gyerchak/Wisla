@@ -1,5 +1,6 @@
 #include "world.hpp"
 #include <iostream>
+#include <numeric>
 #define CHECK(v)                                                                                             \
     do {                                                                                                     \
         if (!(v)) {                                                                                          \
@@ -20,6 +21,23 @@ int main() {
     print("load");
     CHECK(w.towns.size() == 3203 && w.pop == 37242958);
     CHECK(w.projects.size() == 4 && w.passengers > 0 && w.cargo > 0);
+    housing::Stock national;
+    int surveyed = 0, affected = 0;
+    for (const auto &t : w.towns) {
+        CHECK(t.statistical);
+        CHECK(t.stockHomes.floors >= t.stockHomes.buildings);
+        CHECK(t.stockHomes.capacity() == t.homes);
+        CHECK(std::accumulate(t.occupancy.residents.begin(), t.occupancy.residents.end(),
+                              t.occupancy.displaced) == qRound(t.pop));
+        national += t.stockHomes;
+        surveyed += t.surveyed;
+        affected += t.occupancy.affectedTotal();
+    }
+    std::cout << "National dwellings " << national.dwellings() << " buildings " << national.buildings
+              << " floors " << national.floors << " capacity " << national.capacity() << " affected "
+              << affected << std::endl;
+    CHECK(surveyed == 22 && national.dwellings() == 16162234 && national.buildings == 7102211);
+    CHECK(affected > 0 && affected < w.pop);
     for (auto &p : w.projects) {
         qInfo() << p.ref << length(p.line) << p.people << p.freight;
         CHECK(p.people > 0 && length(p.line) > 600000);
@@ -47,9 +65,47 @@ int main() {
     auto saved = w.state();
     w.reset(false);
     CHECK(w.pop == 0 && w.passengers == 0);
+    CHECK(std::all_of(w.towns.begin(), w.towns.end(), [](const Town &t) {
+        return t.stockHomes.capacity() == 0 && t.stockHomes.buildings == 0;
+    }));
     CHECK(w.load("scratch/test.json"));
     CHECK(saved == w.state());
     print("round trip");
+    w.reset(false);
+    Project sample;
+    sample.line = {a};
+    sample.kind = Housing;
+    sample.style = 3;
+    sample.floors = 9;
+    CHECK(w.build(sample).isEmpty());
+    int id = w.projects.back().owner;
+    auto &district = w.towns[id];
+    auto design = housing::design(3, 9);
+    CHECK(district.homes == design.capacity() && district.stockHomes.floors == 9);
+    district.pop = district.homes + 6;
+    w.assess();
+    CHECK(district.occupancy.affectedTotal() > 6 && district.occupancy.penalty > 0);
+    CHECK(w.save("scratch/floors.json"));
+    auto state = w.state();
+    CHECK(w.load("scratch/floors.json") && w.state() == state && w.projects.back().storeys() == 9);
+    CHECK(w.towns[id].stockHomes.capacity() == design.capacity());
+    auto legacy = state;
+    auto projects = legacy["projects"].toArray();
+    auto rec = projects.last().toArray();
+    rec[7] = 31;
+    projects[0] = rec;
+    legacy["projects"] = projects;
+    auto saveFixture = [&] {
+        QFile f("scratch/housing-version.json");
+        return f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(legacy).toJson()) > 0;
+    };
+    CHECK(saveFixture() && !w.load("scratch/housing-version.json") && w.state() == state);
+    legacy["version"] = 2;
+    rec.removeLast();
+    projects[0] = rec;
+    legacy["projects"] = projects;
+    CHECK(saveFixture() && w.load("scratch/housing-version.json") && w.projects.back().storeys() == 2);
+    CHECK(w.erase(4) && w.towns[id].occupancy.displaced > 0 && w.towns[id].homes == 0);
     w.reset(false);
     Project p;
     p.line = {a, b};

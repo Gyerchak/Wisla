@@ -81,7 +81,7 @@ void install(QFile &source, const QDir &target, const QJsonObject &spec, QProgre
 }
 void download(QTemporaryFile &file, const QJsonObject &spec, QProgressDialog &bar) {
     QNetworkAccessManager manager;
-    const auto base = QStringLiteral("https://github.com/Gyerchak/Wisla/releases/download/v0.1.0/");
+    const auto base = QStringLiteral("https://github.com/Gyerchak/Wisla/releases/download/v" WISLA_VERSION "/");
     QNetworkRequest request{QUrl(base + spec["name"].toString())};
     request.setTransferTimeout(120000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -123,6 +123,11 @@ bool ready(const QDir &root, const QJsonObject &spec) {
 bool bootstrap::prepare(const QStringList &args) {
     const auto spec = manifest();
     if (args.contains("--smoke")) {
+        for (const auto *name : {":/src/dwellings.json", ":/src/survey.json"}) {
+            QFile table(QString::fromLatin1(name));
+            require(table.open(QIODevice::ReadOnly) && !QJsonDocument::fromJson(table.readAll()).object().isEmpty(),
+                    "Missing embedded housing table: " + table.fileName());
+        }
         require(QSslSocket::supportsSsl(), "Qt TLS backend unavailable");
         return false;
     }

@@ -1,5 +1,5 @@
 # Included after qt_add_executable and before Qt finalizes the target.
-set(WISLA_MOBILE_VERSION "0.1.0" CACHE STRING "App version on mobile")
+set(WISLA_MOBILE_VERSION "${PROJECT_VERSION}" CACHE STRING "App version on mobile")
 if(ANDROID)
     set_target_properties(wisla PROPERTIES
         QT_ANDROID_PACKAGE_NAME "io.github.gyerchak.wisla"

@@ -1,0 +1,6 @@
+# The native engine, interface, tests and survey tool use C++23.
+*.cpp linguist-language=C++ linguist-detectable=true
+*.hpp linguist-language=C++ linguist-detectable=true
+# Preserve byte-exact checksums for release data and portable shell scripts.
+*.sh text eol=lf
+*.json text eol=lf
