@@ -1,0 +1,147 @@
+{
+  "name": "Poland-2026.1.wmap",
+  "files": [
+    {
+      "path": "geography/dem.dat",
+      "size": 1310720000,
+      "sha256": "c808c9735f889cce743500626b04ca1f67c2dea55d25baadf793363a62226a91"
+    },
+    {
+      "path": "geography/cover.dat",
+      "size": 655360000,
+      "sha256": "6291ccd60f288acb53675012fc34ee8d6f3e3334c79e5092a1984941b2335e8c"
+    },
+    {
+      "path": "geography/overview4.grid",
+      "size": 327680000,
+      "sha256": "a83c627c2aab06e16922c24d1c0ef94686deb33d77e0bda1f9f4674698f92856"
+    },
+    {
+      "path": "geography/overview16.grid",
+      "size": 20480000,
+      "sha256": "18e1608f8def934773f22e64bbc9db5926b70e56e7c265a27b0dfb4c687b05ce"
+    },
+    {
+      "path": "geography/overview32.grid",
+      "size": 5120000,
+      "sha256": "f4037a5c7c7e2f2cfd7822415f458235e8b3c873939703419a2ef64994fdf101"
+    },
+    {
+      "path": "geography/border.json",
+      "size": 387683,
+      "sha256": "24098b1aa83811c7febfd95843351e9f1d7c0684aedbce9251c821a66f920d51"
+    },
+    {
+      "path": "geography/outline.json",
+      "size": 38387,
+      "sha256": "22751cdb1282933bd9ae4b3d63fe178d712f9545a2209d797b3b05e210d93d78"
+    },
+    {
+      "path": "geography/regions.json",
+      "size": 339671,
+      "sha256": "c41ee4d0906cc1d3ba6928af94b5a79cc3c6dbc0a3319359d7eea294c8161125"
+    },
+    {
+      "path": "geography/stock.json",
+      "size": 1375,
+      "sha256": "91deda739b67fab6d6fc1d6213fb215cea57dfe802cd62e64442917c51283580"
+    },
+    {
+      "path": "geography/README.md",
+      "size": 4186,
+      "sha256": "58238b7cb43570772578c61e677f12900cc1a6ec89e6144bc3a939710d669b89"
+    },
+    {
+      "path": "geography/License-COPDEM-30.pdf",
+      "size": 113786,
+      "sha256": "9cd37d37ea654bbcaf0a2e059e6a3a5b5f76072824d8dd860ccf274ada8951bd"
+    },
+    {
+      "path": "transport/links.json",
+      "size": 55504,
+      "sha256": "64e8ce3d3bae2608ab4e5ac990df78c162652fc64352f00c2bbf95ea007f3593"
+    },
+    {
+      "path": "transport/structures_exact.json",
+      "size": 99612,
+      "sha256": "e3e897fba1fee37760146fd4b96c3ca8ba9d01a356345c836aad7a048c812be3"
+    },
+    {
+      "path": "transport/README.md",
+      "size": 5030,
+      "sha256": "d655758d97c72474da0a6f833c28887403f8c0f3a0fe82c6ddeb2aa688d3ceb8"
+    },
+    {
+      "path": "government/areas.json",
+      "size": 12356977,
+      "sha256": "4d48fee40107ea6db95c0a8fb1f648a27876e02388753292f03f372cbec75202"
+    },
+    {
+      "path": "government/README.md",
+      "size": 1875,
+      "sha256": "20dc0b69f3d2aa2776da4c82228b840c3f552571c71d1c65e723cb8f441dd1ca"
+    },
+    {
+      "path": "settlements/cities.json",
+      "size": 246413,
+      "sha256": "769ff2568bf7792d18794799f5bce8478595ba98a61cdce3cc00222a960c2c05"
+    },
+    {
+      "path": "settlements/rural.json",
+      "size": 585236,
+      "sha256": "58e5f5e22b8d390d215bda0b2798e1a506658b51f656464c271fb63ac89f38de"
+    },
+    {
+      "path": "settlements/coverage.txt",
+      "size": 81,
+      "sha256": "0bfd657ed63065318049347ed43e971fdcbc47810b158c1f01232613e0970a7f"
+    },
+    {
+      "path": "settlements/buildings.ndjson",
+      "size": 188973770,
+      "sha256": "390633f8e5da2e9284c74e5c84b8daa5d7fc8f890617c24fccc7a0fa088ea8ff"
+    },
+    {
+      "path": "settlements/buildings.tsv",
+      "size": 58926,
+      "sha256": "c8f49728b850574e89c2801fba73bf67291c9d9c6ab1917780b8eb217bdd30ed"
+    },
+    {
+      "path": "settlements/streets.ndjson",
+      "size": 50253522,
+      "sha256": "b54a13518968d5578c7a918c60662db63d049c3d562216e550a12677a08b96ef"
+    },
+    {
+      "path": "settlements/streets.tsv",
+      "size": 62682,
+      "sha256": "16fb3bde3a6471820448d9fb6cf529899dbe6fb658f409552364b3e8d0e098fd"
+    },
+    {
+      "path": "settlements/README.md",
+      "size": 7231,
+      "sha256": "bc18e28e7780d0a47ca68f9e80e180990e2b1b16f8777c993df8c8a853966e18"
+    },
+    {
+      "path": "settlements/extra/1814/buildings.ndjson",
+      "size": 9312602,
+      "sha256": "b8981c8e370e710f5f5c1b41be83be9d4fd115b04378ccaf9ded5d3a33f16c57"
+    },
+    {
+      "path": "settlements/extra/1814/buildings.tsv",
+      "size": 11571,
+      "sha256": "2bc98e2d7b9cd4ac48968ecfd0d585de6e7894c1dbaa5885417cdc36a81b647e"
+    },
+    {
+      "path": "settlements/extra/1814/streets.ndjson",
+      "size": 6338042,
+      "sha256": "ea437bca0dc578501c94684d92d0aa31c02e05bb799c8a5856c0c25bd50935c9"
+    },
+    {
+      "path": "settlements/extra/1814/streets.tsv",
+      "size": 16546,
+      "sha256": "487306d718b9e9c796b32439a0fc78697a24ad0263b9842e4dba934d3fee03d9"
+    }
+  ],
+  "sha256": "966f101762399c1ea0754bcec37be8efaf2ff2a141f5895ec6f08f62dc246edb",
+  "bytes": 641549792
+}

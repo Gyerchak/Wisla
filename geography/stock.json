@@ -1,0 +1,72 @@
+{
+  "0264": {
+    "count": 68925,
+    "residential": 50062,
+    "knownLevels": 66520,
+    "resArea": 38776134,
+    "jobArea": 10996142
+  },
+  "1061": {
+    "count": 95824,
+    "residential": 56267,
+    "knownLevels": 95726,
+    "resArea": 35309104,
+    "jobArea": 11106361
+  },
+  "1261": {
+    "count": 88998,
+    "residential": 59925,
+    "knownLevels": 88802,
+    "resArea": 44371761,
+    "jobArea": 10683432
+  },
+  "1465": {
+    "count": 164825,
+    "residential": 110377,
+    "knownLevels": 164546,
+    "resArea": 109629092,
+    "jobArea": 29150969
+  },
+  "1863": {
+    "count": 42799,
+    "residential": 28579,
+    "knownLevels": 41493,
+    "resArea": 12202182,
+    "jobArea": 3690314
+  },
+  "2261": {
+    "count": 51221,
+    "residential": 34647,
+    "knownLevels": 48972,
+    "resArea": 25396717,
+    "jobArea": 7055135
+  },
+  "2262": {
+    "count": 27790,
+    "residential": 19622,
+    "knownLevels": 27728,
+    "resArea": 13198888,
+    "jobArea": 3423721
+  },
+  "2264": {
+    "count": 4113,
+    "residential": 2879,
+    "knownLevels": 4082,
+    "resArea": 2103048,
+    "jobArea": 366639
+  },
+  "2469": {
+    "count": 50964,
+    "residential": 23715,
+    "knownLevels": 50891,
+    "resArea": 16137195,
+    "jobArea": 6626323
+  },
+  "3064": {
+    "count": 80084,
+    "residential": 49343,
+    "knownLevels": 79991,
+    "resArea": 32412823,
+    "jobArea": 8722963
+  }
+}
