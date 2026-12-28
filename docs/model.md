@@ -2,6 +2,8 @@
 
 ## National transport
 
+For the host and client split, see [Multiplayer](multiplayer.md).
+
 The four initial polylines retain their mapped length. Project costs use metric distance. Urban districts connect through short access links to the nearest point of each eligible route, with smaller catchments for rural units. Initial road and rail catchments are 11 and 4 km. Player routes use 9% of route length clamped to 550–6,000 m. Rural radii are 45% of these values. Transfers can happen through a town. A project endpoint within 30 m of an alignment can also connect to it. Put an endpoint at a crossing where a junction is intended. Two through-lines crossing midway do not automatically interchange.
 
 A shortest-time search sends trips toward up to twelve nearby centres. Settlements with at least 80,000 people also exchange demand with reachable large hubs. Travel time depends on mode, road tier and service level. Passenger demand responds to population, journey time and terminals. Industry and agriculture create freight demand. The busiest link on a journey limits delivered demand. One tonne uses two capacity units. The dashboard shows served totals and separate peak passenger and freight demand by route. Peak load is measured on a single shared section. These are designed capacities and gravity-model estimates, not measured daily counts.
@@ -10,7 +12,7 @@ Ferries require two endpoints near water. The player supplies the intervening sh
 
 ## People, production and public services
 
-The engine holds one record per city or rural unit plus player-founded places. Starting vital events and migration use the six-month GUS totals divided by six. Natural change scales with population. Movers leave according to district conditions. The same pool is allocated to receiving districts using prior arrivals, jobs, spare capacity and quality of life. International migration enters separately as a net flow, including a bootstrap for settlements with new housing. Other countries are not individually simulated. Historical rates are short-window estimates.
+The engine holds one record per city or rural unit plus player-founded places. Starting vital events and migration use the six-month GUS totals divided by six. Natural change scales with population. Movers leave according to district conditions. The same pool is allocated to receiving districts using prior arrivals, jobs, spare capacity and quality of life. International migration enters separately as a net flow, including a bootstrap for settlements with new housing. In multiplayer, the six additional city populations participate in the host network. There are no complete foreign economies. Historical rates are short-window estimates.
 
 [Housing and households](housing.md) describes the 2025 BDL stock mapped to the 2026 population districts, measured and estimated floors, household limits and occupancy. Local capacity changes with construction, relocation, private investment and demolition. Arrivals remain possible under pressure. The quality loss is weighted by the number of people sharing each overfilled home.
 

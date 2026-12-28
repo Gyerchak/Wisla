@@ -1,4 +1,5 @@
 #pragma once
+#include "session.hpp"
 #include "world.hpp"
 #include <QtGui/QPainter>
 #include <QtWidgets/QWidget>
@@ -58,6 +59,16 @@ struct Hit {
 struct Game : QWidget {
     Terrain terrain;
     World w{terrain};
+    Session room{w};
+    qint64 seenRevision = 0;
+    void initRoom();
+    void lobby();
+    void roomPanel();
+    void backToMenu();
+    void showMyCity();
+    void roomBar(QPainter &);
+    bool setPolicy(QString action, int id, int value);
+    QString post(QJsonObject action);
     CellStore buildings{"buildings"}, streets{"streets"};
     QHash<QString, vector<Structure>> structures;
     std::map<QString, std::unique_ptr<CellStore>> extraBuildings, extraStreets;

@@ -6,7 +6,7 @@ on:
         description: Numeric release version
         type: string
         required: true
-        default: '0.2.0'
+        default: '0.3.0'
       stage:
         description: Upload verified packages to the existing draft
         type: boolean
@@ -97,6 +97,7 @@ jobs:
           ditto build/wisla.app stage/Wisla.app
           cp -R NOTICE.md licenses stage/
           "$qt/bin/macdeployqt" stage/Wisla.app -always-overwrite
+          plutil -replace NSLocalNetworkUsageDescription -string 'Join or host a Wisła multiplayer room on your local network.' stage/Wisla.app/Contents/Info.plist
           codesign --force --deep --sign - stage/Wisla.app
           codesign --verify --deep --strict stage/Wisla.app
           xcrun lipo stage/Wisla.app/Contents/MacOS/wisla -verify_arch arm64
@@ -133,4 +134,7 @@ jobs:
         run: |
           python3 packaging/release/verify.py "$VERSION" release
           test "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true
+          # Reuse the published, byte-identical Poland pack. Verify it before attaching.
+          gh release download v0.2.0 --pattern Poland-2026.1.wmap --dir release
+          (cd release && sha256sum --check SHA256SUMS)
           gh release upload "v$VERSION" release/* --clobber

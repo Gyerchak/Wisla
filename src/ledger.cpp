@@ -62,11 +62,14 @@ void Game::housingLedger(QPainter &p) {
                      : district.statistical ? "GUS housing statistics"
                                             : "Estimated housing";
     caption(x, 13, 623, "HOUSING LEDGER   /   " + source.toUpper(), teal);
-    text(p, {x, y + 34, 610, 38}, ledgerNational ? QString("Poland") : district.name, 25, ink, 740);
+    text(p, {x, y + 34, 610, 38}, ledgerNational ? QString(w.shared ? "All areas" : "Poland") : district.name,
+         25, ink, 740);
     btn(
         p, {x + 639, y + 21, 132, 39}, "District", [this] { ledgerNational = false; }, !ledgerNational,
         ITarget, district.name);
-    btn(p, {x + 778, y + 21, 124, 39}, "Poland", [this] { ledgerNational = true; }, ledgerNational, IMap);
+    btn(
+        p, {x + 778, y + 21, 124, 39}, w.shared ? "All areas" : "Poland", [this] { ledgerNational = true; },
+        ledgerNational, IMap);
     btn(p, {x + 921, y + 21, 39, 39}, "", closeLedger, false, IClose);
 
     box(p, {x, y + 82, 960, 77}, ink, 11);

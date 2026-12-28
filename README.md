@@ -6,6 +6,12 @@ Wisła is a **C++23** transport and economy game built with Qt 6. The engine, in
 
 **[National view](docs/start.png) · [Warszawa](docs/warszawa.png) · [Przeworsk](docs/przeworsk.png) · [Route building](docs/construction.png) · [National accounts](docs/statistics.png)**
 
+## Multiplayer
+
+**F3 → Host a new game** or **Join a game**. Up to eight players can select separate municipalities in Poland, Germany, Czechia and Slovakia. Each player runs local travel, jobs and deliveries. The host manages intercity and international routes. Use a trusted LAN or private VPN. Traffic is unencrypted.
+
+[How to host, join and resume](docs/multiplayer.md) · [Shared network](docs/network.png) · [Additional cities and sources](international/README.md)
+
 ## Housing
 
 Choose **Homes** to set a style and 1–30 floors. **District → Housing** opens the household browser. **N → Housing ledger** compares the district with Poland. Everyone sharing an overcrowded dwelling receives a quality-of-life penalty. [Capacities, screenshots, data sources and modelling assumptions](docs/housing.md)
@@ -16,7 +22,7 @@ Press **F2** or click the treasury. Manage separate budgets for the selected mun
 
 ## Play
 
-[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate [Poland-2026.1.wmap](https://github.com/Gyerchak/Wisla/releases/download/v0.2.0/Poland-2026.1.wmap) download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
+[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate [Poland-2026.1.wmap](https://github.com/Gyerchak/Wisla/releases/download/v0.3.0/Poland-2026.1.wmap) download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
 
 | System | Package |
 |---|---|
@@ -41,6 +47,7 @@ The mobile ports are experimental. Use landscape orientation. See [mobile notes]
 | Drag, wheel, double-click | Move, zoom at pointer, zoom closer |
 | F, Home, Tab, F11 | Search, fit Poland, hide side panel, fullscreen |
 | Space, 1× / 3× / 8× buttons | Run, pause or change simulation speed |
+| F3 | Host, join or manage multiplayer |
 | F2 or click the treasury | Government budgets and policies |
 | N or click population | Population chart, access, capacity and route demand |
 | L | Enter the selected place or return to country view |
@@ -87,6 +94,6 @@ python3 settlements/verify.py
 python3 settlements/test_expand.py
 ```
 
-The four CTest cases cover housing, the world simulation, the offscreen UI and government finances. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
+The six CTest cases cover housing, city workloads, multiplayer TCP sessions, the world simulation, the offscreen UI and government finances. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Terrain produced using Copernicus WorldDEM-30. Land cover © ESA WorldCover project 2021. Detailed notices are included in [geography/README.md](geography/README.md).

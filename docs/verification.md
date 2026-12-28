@@ -1,5 +1,11 @@
 # Verification record
 
+## Multiplayer release
+
+The C++ test suite includes eight players on local TCP sockets, area and clock restrictions, wrong room codes, occupancy conflicts, grants, private city workload, shared passenger and freight flow, an international train alignment, disconnection, restoring checkpoints and room capacity. The offscreen interface test opens the lobby, starts a loopback host and guest, places a guest building and builds a host link. No physical two-device or remote VPN test was performed. The generated multiplayer PNGs could not be inspected with /rea and were reviewed visually.
+
+## Earlier solo release
+
 Checked on 28 December 2026 on the available CachyOS x86-64 host. CMake selected Clang 23, C++23, Qt 6.12.1 Widgets and OpenMP. All writes are local to the project. The scripts use the existing Python 3 and GDAL installation.
 
 - Release build and all three CTest cases passed. In one run, constructing the starting world took 400 ms and advancing the initial 120 monthly steps took 291 ms after setup. These are isolated CPU measurements for the initial network. The complete three-test run including image output took 8.19 seconds. This is not a frame-rate benchmark, a claim of large-save performance or validation on another PC.

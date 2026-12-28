@@ -135,6 +135,7 @@ struct Town {
     QString name, province, code;
     P pos;
     bool rural = false;
+    double workforce = 1, delivery = 1;
     double base = 0, natural = 0, inflow = 0, outflow = 0, foreign = 0;
     double pop = 0, privateHomes = 0, privateJobs = 0, stock = 1, quality = 1;
     double rent = 1, wage = 1;
@@ -153,7 +154,7 @@ struct Town {
 struct Project {
     int kind = Road, scale = 1, style = 0, owner = -1;
     double cost = 0, people = 0, freight = 0, capacity = 0;
-    bool original = false;
+    bool original = false, municipal = false;
     double served = 1, peak = 0;
     int service = 1, payer = 0;
     housing::Counts unitStart{};
@@ -178,7 +179,15 @@ struct World {
     vector<Town> towns;
     vector<Project> projects;
     FlowGraph graph;
-    bool settled = true;
+    bool settled = true, shared = false, replica = false;
+    int fixedTowns = 3203;
+    QMap<QString, Area> foreign;
+    QString municipalCode(P p) const;
+    bool playable(P p) const;
+    bool dryLand(P p) const;
+    bool international(const Project &p) const;
+    bool restore(const QJsonObject &data, bool fromNetwork = false);
+    int districtFor(int localId) const;
     int home = 0, month = 0, plan = 50;
     DistrictMap districts;
     vector<Budget> budgets;
@@ -201,7 +210,7 @@ struct World {
     double materials = 500, pop = 0, change = 0, cargo = 0, passengers = 0, netAbroad = 0, invest = 0;
     vector<double> history;
     explicit World(const Terrain &m) : map(m) { reset(true); }
-    void reset(bool existing);
+    void reset(bool existing, bool network = false, bool client = false);
     int nearest(P pos, double limit = 1e9) const;
     int found(P pos);
     int find(QString name) const;

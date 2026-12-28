@@ -336,6 +336,12 @@ void Game::intro(QPainter &p) {
     text(p, play.adjusted(17, 0, 0, 0), "Start simulation", 16, white, 700);
     icon(p, INext, {play.right() - 25, play.center().y()}, 21, mint);
     hit(play, [this] { start(w.settled); });
+    R multiplayer(x + 1, y + 562, 324, 49);
+    box(p, multiplayer, multiplayer.contains(pointer) ? mint.lighter(106) : mint, 12);
+    icon(p, IPeople, {x + 27, y + 586}, 22, ink);
+    text(p, multiplayer.adjusted(50, 0, -52, 0), "Multiplayer", 16, ink, 740);
+    text(p, multiplayer.adjusted(230, 0, -18, 0), "F3", 13, teal, 680, right);
+    hit(multiplayer, [this] { lobby(); }, "Host or join a LAN game");
     R lastRow(x + 21, y + 514, 284, 29);
     if (QFile::exists(savePath)) {
         text(p, lastRow, "Continue saved game", 13, teal, 650, mid);
@@ -451,7 +457,7 @@ void Game::panel(QPainter &p) {
             },
             "View the paying government");
         if (route(pr.kind)) {
-            row(165, "Length", km(length(pr.line)));
+            row(165, w.international(pr) ? "International route" : "Length", km(length(pr.line)));
             row(198, "Peak trips / day", num(pr.people));
             row(231, "Peak tonnes / day", num(pr.freight));
             row(264, "Daily capacity", num(pr.capacity));
@@ -463,6 +469,12 @@ void Game::panel(QPainter &p) {
                 btn(
                     p, {left + 96 * i, y + 375, 92, 32}, QStringList{"Lean", "Normal", "Boost"}[i],
                     [this, i] {
+                        if (room.active()) {
+                            auto reason = post(Session::edit(selectedProject, "service", {}, i));
+                            if (!reason.isEmpty())
+                                inform(reason);
+                            return;
+                        }
                         w.projects[selectedProject].service = i;
                         w.assess();
                         invalidate();
@@ -498,6 +510,12 @@ void Game::panel(QPainter &p) {
             } else
                 row(202, "Tier", num(pr.scale));
             row(237, "Build cost", "zł " + num(pr.cost) + " m");
+        }
+        if (room.active() && !room.canEdit(selectedProject) && route(pr.kind)) {
+            R noEdit(left, y + 372, 285, 37);
+            box(p, noEdit, Color("#e4eae4"), 7);
+            text(p, noEdit, "Read only   /   Managed by another player", 12, muted, 620, mid);
+            hit(noEdit);
         }
         btn(
             p, {left, y + 422, 285, 43}, "Back to district",
@@ -573,8 +591,12 @@ void Game::panel(QPainter &p) {
     }
     if (local) {
         btn(
-            p, {left, y + 421, 139, 43}, "Set home",
+            p, {left, y + 421, 139, 43}, room.active() ? "My city" : "Set home",
             [this] {
+                if (room.active()) {
+                    showMyCity();
+                    return;
+                }
                 w.home = selected;
                 focus(selected, true);
                 inform("Home moved to " + w.towns[selected].name);
@@ -590,8 +612,8 @@ void Game::panel(QPainter &p) {
             agents, IPeople, "Local travel samples  ·  T");
     } else {
         btn(
-            p, {left, y + 421, 285, 43}, "Manage this place", [this] { toggleLocal(); }, true, ITarget,
-            "Enter local view  ·  L");
+            p, {left, y + 421, 285, 43}, room.active() ? "Manage my city" : "Manage this place",
+            [this] { toggleLocal(); }, true, ITarget, "Enter local view  ·  L");
     }
 }
 void Game::toolbox(QPainter &p) {
@@ -742,7 +764,8 @@ void Game::viewTools(QPainter &p) {
         hit(b, a, tip);
     };
     darkButton(y, ILayers, "Map layers", [this] { category = category == 1 ? 0 : 1; }, showMenu);
-    darkButton(y + 51, IMap, "Fit Poland  ·  Home", [this] { country(); });
+    darkButton(y + 51, IMap, room.active() ? "Fit network  ·  Home" : "Fit Poland  ·  Home",
+               [this] { country(); });
     darkButton(y + 102, IPlus, "Zoom in", [this] { zoom(anchor(), .58); });
     darkButton(y + 153, IMinus, "Zoom out", [this] { zoom(anchor(), 1 / .58); });
     darkButton(
@@ -990,8 +1013,20 @@ void Game::hud(QPainter &p) {
                 hit(b, [this, v] { chooseSpeed(v); });
             }
         }
-        dark({W - 179, 16, 36, 36}, ISave, "Save game  ·  F5", [this] { save(); });
-        dark({W - 137, 16, 36, 36}, ISliders, "Menu  ·  Esc", [this] { confirm = true; });
+        if (room.guest()) {
+            R clockLock(W - 347, 16, 205, 36);
+            box(p, clockLock, Color("#203641"), 8);
+            text(p, clockLock, "Host clock    /    " + (speed ? num(speed) + "×" : QString("Paused")), 13,
+                 mint, 650, mid);
+            hit(clockLock, {}, "The host runs the shared simulation");
+        } else
+            dark({W - 179, 16, 36, 36}, ISave, "Save game  ·  F5", [this] { save(); });
+        dark({W - 137, 16, 36, 36}, ISliders, "Menu  ·  Esc", [this] {
+            if (room.active())
+                roomPanel();
+            else
+                confirm = true;
+        });
         panel(p);
         if (!compact && tool == Inspect) {
             btn(p, {22, 585, 326, 41}, "Country statistics   ·   N", [this] { stats = true; }, false, IChart);
@@ -1012,7 +1047,7 @@ void Game::hud(QPainter &p) {
                  13, mint, 600);
         }
 #ifdef WISLA_COUNTY_IMPORT
-        if (local && w.settled && QFile::exists("settlements/expand.py")) {
+        if (!room.active() && local && w.settled && QFile::exists("settlements/expand.py")) {
             const auto &t = w.towns[selected];
             QString county = t.code.left(4);
             if (!importing.isEmpty()) {
@@ -1028,6 +1063,8 @@ void Game::hud(QPainter &p) {
         }
 #endif
         toolbox(p);
+        if (room.active())
+            roomBar(p);
     }
     dark({W - 61, 16, 37, 36}, IHelp, "Field guide  ·  F1", [this] { help = true; });
     viewTools(p);
@@ -1057,7 +1094,9 @@ void Game::national(QPainter &p) {
     card(p, r, paper);
     hit(r);
     btn(p, {x + 680, y + 20, 37, 37}, "", [this] { stats = false; }, false, IClose);
-    tag(p, {x + 25, y + 15, 560, 26}, "NATIONAL ACCOUNTS    /    POLAND", teal);
+    tag(p, {x + 25, y + 15, 560, 26},
+        room.active() ? "SHARED NETWORK    /    ALL PLAYABLE AREAS" : "NATIONAL ACCOUNTS    /    POLAND",
+        teal);
     text(p, {x + 24, y + 43, 290, 45}, num(w.pop), 30, ink, 730);
     text(p, {x + 328, y + 48, 349, 32}, signedNum(w.change) + " residents this month", 14,
          w.change < 0 ? Color("#b75039") : teal, 650, right);
@@ -1157,6 +1196,10 @@ void Game::viewJurisdiction() {
             extent = extent.united(it->bounds);
     if (fiscalTier != Local)
         local = agents = false;
+    if (room.active())
+        for (auto it = w.foreign.cbegin(); it != w.foreign.cend(); ++it)
+            if (w.jurisdiction(it.key())[fiscalTier] == accountId())
+                extent = extent.united(it->bounds);
     centre = extent.center();
     mpp = std::max({8., extent.width() / (W - 493), extent.height() / (H - 256)});
     invalidate();
@@ -1214,6 +1257,10 @@ void Game::budgetWindow(QPainter &p) {
     };
     auto levy = [this, id](int by) {
         auto &b = w.budgets[id];
+        if (room.active()) {
+            setPolicy("rate", id, clamp(b.rate + by, 0, maxRate[b.tier]));
+            return;
+        }
         b.rate = clamp(b.rate + by, 0, maxRate[b.tier]);
         w.assess();
         invalidate();
@@ -1228,6 +1275,10 @@ void Game::budgetWindow(QPainter &p) {
         btn(
             p, {c + k * 125, y + 335, 120, 33}, QStringList{"Lean", "Standard", "Enhanced"}[k],
             [this, id, k] {
+                if (room.active()) {
+                    setPolicy("spend", id, k);
+                    return;
+                }
                 w.budgets[id].spending = k;
                 w.assess();
                 invalidate();
@@ -1241,8 +1292,19 @@ void Game::budgetWindow(QPainter &p) {
     rule(p, c, y + 411, 371);
     if (fiscalTier == State) {
         adjust(
-            428, "Public allocation", w.plan, [this] { w.plan = std::max(0, w.plan - 10); },
-            [this] { w.plan = std::min(100, w.plan + 10); });
+            428, "Public allocation", w.plan,
+            [this] {
+                if (room.active())
+                    setPolicy("plan", 0, std::max(0, w.plan - 10));
+                else
+                    w.plan = std::max(0, w.plan - 10);
+            },
+            [this] {
+                if (room.active())
+                    setPolicy("plan", 0, std::min(100, w.plan + 10));
+                else
+                    w.plan = std::min(100, w.plan + 10);
+            });
         text(p, {c, y + 471, 371, 25},
              QString("Market %1%    ·    Inputs %2    ·    %3 kt")
                  .arg(100 - w.plan)
@@ -1256,6 +1318,11 @@ void Game::budgetWindow(QPainter &p) {
         for (int k = 0; k < 4; k++) {
             int a = std::array{5, 25, 100, 500}[k];
             btn(p, {c + 94 * k, y + 457, 88, 34}, "zł " + num(a) + " m", [this, id, a] {
+                if (room.active()) {
+                    if (setPolicy("grant", id, a))
+                        grantNotice = "Grant transferred";
+                    return;
+                }
                 grantNotice =
                     w.grant(id, a) ? "Received zł " + num(a) + " m" : "Parent has insufficient funds";
                 invalidate();
@@ -1264,19 +1331,38 @@ void Game::budgetWindow(QPainter &p) {
         text(p, {c, y + 501, 371, 28},
              grantNotice.isEmpty() ? "Available   " + cashText(parent.cash) : grantNotice, 13, teal, 610);
     }
+    if (room.active() && !room.controls(id)) {
+        R lock(c - 4, y + 223, 380, 315);
+        box(p, lock, Color(245, 246, 239, 155));
+        hit(lock);
+        box(p, {c + 16, y + 332, 335, 50}, ink, 10);
+        text(p, {c + 16, y + 332, 335, 50}, "Read only   /   Managed by another player", 13, mint, 650, mid);
+    }
+    if (room.guest() && room.controls(id)) {
+        R lock(c, y + 418, 371, 117);
+        box(p, lock, paper);
+        hit(lock);
+        text(p, lock, "The host allocates grants.", 14, muted, 620, mid);
+    }
     box(p, {x + 24, y + 553, 790, 56}, Color("#e3ebe3"), 9);
-    text(
-        p, {l + 11, y + 557, 754, 24},
-        QStringList{"State · Motorways, starter corridors and routes crossing voivodeships",
-                    "Region · Rail, ferries, power, telecom and roads across counties",
-                    "County · Terminals and roads between municipalities in the same county",
-                    "Local · Local streets, housing, business, parks, water, treatment and heat"}[fiscalTier],
-        13, ink, 660);
+    text(p, {l + 11, y + 557, 754, 24},
+         room.active()
+             ? QStringList{"Host · Motorways, international links and shared materials",
+                           "Host · Regional rail, ferries and cross-county roads",
+                           "Host · Roads linking municipalities within one county",
+                           "City player · All local buildings, utilities and municipal streets"}[fiscalTier]
+             : QStringList{"State · Motorways, starter corridors and routes crossing voivodeships",
+                           "Region · Rail, ferries, power, telecom and roads across counties",
+                           "County · Terminals and roads between municipalities in the same county",
+                           "Local · Local streets, housing, business, parks, water, treatment and heat"}
+                   [fiscalTier],
+         13, ink, 660);
     const double predicted = w.forecast(id);
     text(p, {l + 11, y + 581, 397, 22}, "Next month’s operating balance    " + cashText(predicted, true), 13,
          predicted < 0 ? debt : teal, 690);
     text(p, {l + 410, y + 581, 357, 22},
-         budget.cash < 0 ? "Deficit · service effectiveness reduced by 15%"
-                         : "Time paused    /    Grants move existing funds",
+         room.active()     ? "Shared clock   /   Controlled by host"
+         : budget.cash < 0 ? "Deficit · service effectiveness reduced by 15%"
+                           : "Time paused    /    Grants move existing funds",
          12, budget.cash < 0 ? debt : muted, 540, right);
 }

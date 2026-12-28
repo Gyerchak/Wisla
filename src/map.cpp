@@ -160,6 +160,25 @@ void Game::drawMap(QPainter &p) {
         p.setPen(QPen(Color(236, 243, 210, 220), 1.25));
         p.drawPath(border);
     }
+    if (room.active()) {
+        p.setPen(QPen(Color(160, 230, 218, 210), 1.5));
+        p.setBrush(Color(84, 190, 154, 57));
+        for (auto it = w.foreign.cbegin(); it != w.foreign.cend(); ++it)
+            if (it->bounds.intersects(bounds()))
+                p.drawPath(trans.map(it->boundary));
+        for (auto &player : room.players) {
+            auto &shapes = w.foreign.contains(player.code) ? w.foreign : w.districts.areas;
+            auto area = shapes.constFind(player.code);
+            if (area == shapes.cend() || !area->bounds.intersects(bounds()))
+                continue;
+            Color tint = player.code == room.me.code ? mint : gold;
+            p.setPen(QPen(tint, 2.4));
+            tint.setAlpha(54);
+            p.setBrush(tint);
+            if (mpp > 4)
+                p.drawPath(trans.map(area->boundary));
+        }
+    }
     if (!setup && tab == 2 && !compact && fiscalTier != State && selectedProject < 0 && mpp >= 6) {
         const auto &code = w.budgets[accountId()].code;
         p.setPen(QPen(Color(250, 238, 172, 212), fiscalTier == Local ? 2. : 1.));
@@ -257,6 +276,15 @@ void Game::drawMap(QPainter &p) {
         }
     }
     drawLabels(p);
+    if (room.active() && mpp <= 4) {
+        const auto &shapes = w.foreign.contains(room.me.code) ? w.foreign : w.districts.areas;
+        auto area = shapes.constFind(room.me.code);
+        if (area != shapes.cend() && area->bounds.intersects(bounds())) {
+            p.setPen(QPen(mint, 3, Qt::DashLine));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(trans.map(area->boundary));
+        }
+    }
 }
 void Game::drawStructures(QPainter &p) {
     auto boxWorld = bounds().adjusted(-150, -250, 150, 150);
@@ -484,10 +512,44 @@ void Game::drawLabels(QPainter &p) {
     vector<R> used;
     if (!compact)
         used.push_back(R(0, 83, 363, setup ? 578 : 500));
+    if (room.active()) {
+        QSet<int> marked;
+        auto playerMarker = [&](int i, QString title, Color color) {
+            marked.insert(i);
+            P at = screen(w.towns[i].pos);
+            if (!area.contains(at))
+                return;
+            double width = std::min(212., QFontMetricsF(paint::font(12, 700)).horizontalAdvance(title) + 21.);
+            R label(at.x() + 10, at.y() - 13, width, 26);
+            if (label.right() > W - 65)
+                label.moveRight(at.x() - 11);
+            for (int k = 0; k < 8 && std::any_of(
+                                         used.begin(), used.end(), [&](R b) { return b.intersects(label); });
+                 k++)
+                label.translate(0, label.top() > H / 2 ? -27 : 27);
+            p.setPen(QPen(ink, 1.3));
+            p.drawLine(at, label.center());
+            box(p, label, ink, 7, color);
+            text(p, label.adjusted(6, 0, -6, 0), title, 12, color, 700, Qt::AlignCenter);
+            disc(p, at, 6, color, ink, 2);
+            labels.emplace_back(label, i);
+            labels.emplace_back(R(at.x() - 8, at.y() - 8, 16, 16), i);
+            used.push_back(label);
+        };
+        for (auto &player : room.players)
+            playerMarker(player.town, player.name + "  /  " + w.towns[player.town].name,
+                         player.code == room.me.code ? mint : gold);
+        for (int i = 3203; i < w.fixedTowns; i++)
+            if (!marked.contains(i))
+                playerMarker(i, w.towns[i].name + "  " + w.towns[i].code.left(2), rail);
+    }
     double threshold = mpp > 650 ? 115000 : mpp > 380 ? 67000 : mpp > 170 ? 18000 : mpp > 65 ? 4500 : 0;
     for (int k = -1; k < int(w.towns.size()); k++) {
         int i = k < 0 ? selected : k;
         auto &t = w.towns[i];
+        if (room.active() &&
+            (w.foreign.contains(t.code) || room.players.contains(w.budgets[t.gov[Local]].code)))
+            continue;
         bool active = k < 0 && !customSite;
         if (k >= 0 && i == selected && !customSite)
             continue;
@@ -553,7 +615,10 @@ void Game::overlay(QPainter &p) {
                                        .arg(tierName[fund.tier])
                                        .arg(fund.name)
                                        .arg(fund.cash, 0, 'f', 1);
-            text(p, r.adjusted(9, 28, -9, -5), caption, 12, white, 600, Qt::AlignCenter);
+            bool blocked = room.active() && (mixed || !room.controls(w.payerFor(project)));
+            if (blocked)
+                caption = fund.tier == Local ? "Outside your municipality" : "Shared route · host only";
+            text(p, r.adjusted(9, 28, -9, -5), caption, 12, blocked ? gold : white, 600, Qt::AlignCenter);
         };
         if (rows && !draft.isEmpty()) {
             auto sites = rowSites(world(pointer));

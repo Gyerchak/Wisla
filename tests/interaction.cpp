@@ -1,4 +1,8 @@
 #include "game.hpp"
+#include <QApplication>
+#include <QDialog>
+#include <QListWidget>
+#include <QPushButton>
 #include <iostream>
 void Game::runTest() {
     pulse.stop();
@@ -179,4 +183,97 @@ void Game::runTest() {
     frame("crowding");
     if (district.occupancy.penalty <= 0)
         throw std::runtime_error("missing crowding penalty");
+
+    backToMenu();
+    resize(1440, 900);
+    dimensions();
+    country();
+    bool inspectedLobby = false;
+    QTimer::singleShot(100, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto list = dialog->findChild<QListWidget *>();
+        inspectedLobby = list && list->count() == 2485;
+        dialog->grab().save(out + "/multiplayer.png");
+        dialog->reject();
+    });
+    lobby();
+    if (!inspectedLobby)
+        throw std::runtime_error("Missing lobby areas");
+    room.saveFile = "scratch/ui-multiplayer.json";
+    if (!room.open("Ania", "146501", 0, true, false, QHostAddress::LocalHost))
+        throw std::runtime_error("Unable to start local test host");
+    Game guest;
+    guest.pulse.stop();
+    guest.resize(1200, 780);
+    guest.dimensions();
+    guest.room.join("127.0.0.1", room.port(), room.invite, "Tomas", "CZ437354");
+    auto waitFor = [&](auto predicate) {
+        QElapsedTimer timer;
+        timer.start();
+        while (!predicate() && timer.elapsed() < 7000) {
+            QApplication::processEvents(QEventLoop::AllEvents, 20);
+            QThread::msleep(3);
+        }
+        if (!predicate())
+            throw std::runtime_error("Lobby sync timeout");
+    };
+    waitFor([&] { return guest.room.guest() && room.checkpoints.size() == 2; });
+    if (!guest.local || guest.w.towns[guest.selected].name != "Ostrava")
+        throw std::runtime_error("Wrong guest city");
+    guest.chooseTool(Housing);
+    guest.mapClick(guest.anchor());
+    waitFor([&] { return guest.w.projects.size() == 5; });
+    guest.chooseTool(Inspect);
+    guest.chooseSpeed(8);
+    if (guest.speed != 0)
+        throw std::runtime_error("Guest controlled host speed");
+    Project cross;
+    cross.kind = Rail;
+    cross.line = {w.towns[w.find("Kraków")].pos, w.towns[w.find("Ostrava")].pos};
+    if (!room.submit(Session::construction(cross)).isEmpty())
+        throw std::runtime_error("Shared rail purchase");
+    room.advance();
+    waitFor([&] { return guest.w.month == 1 && guest.w.projects.size() == 6; });
+    toggleLocal();
+    notice.clear();
+    frame("network");
+    guest.notice.clear();
+    guest.toggleLocal();
+    QImage view(guest.size(), QImage::Format_RGB32);
+    guest.render(&view);
+    view.save(out + "/client.png");
+    bool checkedPanel = false;
+    QTimer::singleShot(100, &guest, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto list = dialog->findChild<QListWidget *>();
+        checkedPanel = list && list->count() == 2;
+        dialog->grab().save(out + "/players.png");
+        dialog->reject();
+    });
+    guest.roomPanel();
+    if (!checkedPanel)
+        throw std::runtime_error("Guest roster failed");
+    bool hostLink = false;
+    QTimer::singleShot(100, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        for (auto button : dialog->findChildren<QPushButton *>())
+            if (button->text().startsWith("Build ·")) {
+                int n = int(w.projects.size());
+                button->click();
+                hostLink = int(w.projects.size()) == n + 1;
+                break;
+            }
+        dialog->reject();
+    });
+    roomPanel();
+    if (!hostLink)
+        throw std::runtime_error("Host quick link failed");
+    backToMenu();
+    waitFor([&] { return guest.setup && !guest.room.active(); });
 }

@@ -55,6 +55,7 @@ Game::Game() {
         }
     });
 #endif
+    initRoom();
     clock.start();
     connect(&pulse, &QTimer::timeout, this, [this] { tick(); });
     pulse.start(33);
@@ -107,6 +108,12 @@ void Game::resizeEvent(QResizeEvent *) {
     invalidate();
 }
 void Game::country() {
+    if (room.active()) {
+        centre = P(512000, 473000);
+        mpp = std::max(739000. / (W - (compact ? 130 : 460)), 670000. / (H - 232));
+        invalidate();
+        return;
+    }
     centre = P(516000, 454000);
     mpp = std::max(704000. / (W - (compact ? 130 : 434)), 654000. / (H - 157));
     invalidate();
@@ -133,6 +140,8 @@ void Game::focus(int i, bool close) {
     invalidate();
 }
 void Game::start(bool existing) {
+    if (room.mode != Session::Offline)
+        return;
     if (QFile::exists(savePath)) {
         auto archive = QFileInfo(savePath).path() + "/archive";
         QString copy =
@@ -164,10 +173,20 @@ void Game::start(bool existing) {
     inform("Paused   ·   Space to run   /   L for local view");
 }
 void Game::save() {
+    if (room.active()) {
+        if (room.guest()) {
+            inform("The host saves this room");
+            return;
+        }
+        inform(room.save() ? "Multiplayer game saved" : "Room save failed");
+        return;
+    }
     QDir().mkpath(QFileInfo(savePath).path());
     inform(w.save(savePath) ? "Game saved" : "Save failed");
 }
 void Game::resume() {
+    if (room.mode != Session::Offline)
+        return;
     if (!w.load(savePath)) {
         inform("No readable save for this map");
         return;
@@ -191,7 +210,8 @@ void Game::toggleLocal() {
     } else {
         local = true;
         fiscalTier = Local;
-        w.home = selected;
+        if (!room.active())
+            w.home = selected;
         focus(w.home, true);
     }
 }
@@ -210,6 +230,12 @@ void Game::chooseTool(int k) {
     update();
 }
 void Game::chooseSpeed(int s) {
+    if (room.guest()) {
+        inform("Only the host can change network time");
+        return;
+    }
+    if (room.host())
+        room.setSpeed(s);
     speed = s;
     if (s)
         priorSpeed = s;
@@ -226,11 +252,17 @@ void Game::tick() {
     auto t = clock.elapsed();
     int dt = clamp(int(t - last), 0, 120);
     last = t;
-    if (!setup && !confirm && !help && !installPrompt && !accounts && !ledger && speed) {
-        carry += dt * speed;
+    if (!setup && speed && (room.active() || (!confirm && !help && !installPrompt && !accounts && !ledger))) {
+        if (!room.guest())
+            carry += dt * speed;
         if (carry >= 2500) {
             carry -= 2500;
-            w.tick();
+            if (room.host()) {
+                room.advance();
+                if (w.month % 6 == 0 && !room.save())
+                    inform("Room autosave failed");
+            } else if (!room.guest())
+                w.tick();
             if (layer == 3)
                 dirty = true;
             update();
@@ -332,9 +364,10 @@ void Game::finish() {
     if (!route(tool) || draft.size() < 2)
         return;
     auto p = preview(false);
-    QString error = w.build(p);
+    QString error = room.active() ? post(Session::construction(p)) : w.build(p);
     if (error.isEmpty()) {
-        inform("Built " + km(length(p.line)) + "   ·   zł " + QString::number(w.cost(p), 'f', 1) + " m");
+        if (!room.guest())
+            inform("Built " + km(length(p.line)) + "   ·   zł " + QString::number(w.cost(p), 'f', 1) + " m");
         draft.clear();
         invalidate();
     } else {
@@ -381,8 +414,8 @@ void Game::mapClick(P at) {
                     return;
                 }
         }
-        if (!terrain.inside(p)) {
-            inform("Select a location in Poland");
+        if (!w.playable(p)) {
+            inform("Select a playable location");
             return;
         }
         if (setup && terrain.buildable(p)) {
@@ -403,6 +436,14 @@ void Game::mapClick(P at) {
         if ((!curve && !chain && draft.size() == 2) || (curve && draft.size() == 3))
             finish();
     } else if (tool == Erase) {
+        if (room.active()) {
+            auto error = post(Session::edit(pick(p, true), "erase"));
+            if (!error.isEmpty())
+                inform(error);
+            else if (room.host())
+                inform("Project removed");
+            return;
+        }
         if (w.erase(pick(p, true))) {
             selectedProject = -1;
             inform("Removed   ·   25% returned to the original payer");
@@ -412,9 +453,14 @@ void Game::mapClick(P at) {
     } else if (tool == Move) {
         if (moving < 0) {
             moving = pick(p, true);
-            if (moving >= 0 && route(w.projects[moving].kind))
+            if (moving >= 0 && (!room.canEdit(moving) || route(w.projects[moving].kind)))
                 moving = -1;
             inform(moving < 0 ? "Select a player building" : "Choose its new location");
+        } else if (room.active()) {
+            auto error = post(Session::edit(moving, "move", p));
+            moving = -1;
+            if (!error.isEmpty())
+                inform(error);
         } else if (w.move(moving, p)) {
             moving = -1;
             invalidate();
@@ -436,6 +482,13 @@ void Game::mapClick(P at) {
             lot.scale = scale;
             lot.style = style;
             lot.floors = floors;
+            if (room.active()) {
+                lot.line = sites;
+                auto error = post(Session::construction(lot, true));
+                if (!error.isEmpty())
+                    inform(error);
+                return;
+            }
             QString error;
             for (P site : sites) {
                 lot.line = {site};
@@ -456,6 +509,12 @@ void Game::mapClick(P at) {
         b.style = style;
         b.floors = floors;
         b.line = {p};
+        if (room.active()) {
+            auto error = post(Session::construction(b));
+            if (!error.isEmpty())
+                inform(error);
+            return;
+        }
         QString error = w.build(b);
         if (error.isEmpty()) {
             selected = w.projects.back().owner;
@@ -580,6 +639,8 @@ void Game::keyPressEvent(QKeyEvent *e) {
         zoom(anchor(), 1 / .6);
     else if (k == Qt::Key_F11)
         isFullScreen() ? showNormal() : showFullScreen();
+    else if (k == Qt::Key_F3 && (setup || room.active()))
+        lobby();
     else if (k == Qt::Key_F1)
         help = true;
     else if (!setup) {
@@ -613,9 +674,9 @@ void Game::keyPressEvent(QKeyEvent *e) {
     update();
 }
 void Game::closeEvent(QCloseEvent *e) {
-    if (!setup) {
+    if (!setup && !room.guest()) {
         QDir().mkpath(QFileInfo(savePath).path());
-        if (!w.save(savePath)) {
+        if (!(room.host() ? room.save() : w.save(savePath))) {
             if (QMessageBox::warning(
                     this, "Save failed", "Wisła could not write the save. Close without saving?",
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {

@@ -46,8 +46,17 @@ void World::initBudgets() {
         budgets.push_back({code, name, tier, parent, baseRate[tier]});
         return id;
     };
-    add("PL", "Poland", State, -1);
+    add("PL", shared ? "Shared network" : "Poland", State, -1);
     for (auto &t : towns) {
+        if (foreign.contains(t.code)) {
+            int region = add(t.code.left(2), t.province, Region, 0);
+            int county = add("zone-" + t.code, t.name + " area", County, region);
+            int local = add(t.code, t.name, Local, county);
+            t.gov = {0, region, county, local};
+            for (int id : t.gov)
+                budgets[id].residents += t.pop;
+            continue;
+        }
         auto key = t.code.left(6);
         auto it = districts.areas.constFind(key);
         if (it == districts.areas.cend())
@@ -61,15 +70,18 @@ void World::initBudgets() {
     }
     // Initial capital is assigned once per government, never once per town marker.
     for (auto &b : budgets)
-        b.cash = std::array{5000., 1800., 180., 110.}[b.tier] +
+        b.cash = std::array{shared ? 25000. : 5000., 1800., 180., 110.}[b.tier] +
                  b.residents * std::array{0., .00065, .00018, .00012}[b.tier];
 }
 Jurisdiction World::jurisdiction(QString code) const {
+    if (foreign.contains(code))
+        return {0, budgetIndex.value(code.left(2)), budgetIndex.value("zone-" + code),
+                budgetIndex.value(code)};
     auto id = [&](int digits) { return budgetIndex.value(code.left(digits), -1); };
     return {0, id(2), id(4), id(6)};
 }
 Jurisdiction World::location(P p) const {
-    auto code = districts.codeAt(p);
+    auto code = municipalCode(p);
     if (!code.isEmpty())
         return jurisdiction(code);
     // Small gaps from boundary simplification, or a pointer outside the country.
@@ -92,7 +104,11 @@ int World::ownerAt(P p) {
 int World::payerFor(const Project &p) const {
     if (p.original || p.line.isEmpty() || (p.kind == Road && p.scale == 3))
         return 0;
+    if (international(p))
+        return 0;
     auto first = location(p.line.first());
+    if (shared && !route(p.kind))
+        return first[Local];
     if (!route(p.kind)) {
         if (p.kind == Power || p.kind == Signal)
             return first[Region];
@@ -123,7 +139,7 @@ int World::taxRate(const Town &t) const {
 namespace {
 void accountForTown(Budget &budget, const Town &town) {
     const double jobs = std::min(town.pop * .51, town.jobs);
-    const double payroll = jobs * town.wage * .00041 * (.5 + .5 * town.appeal);
+    const double payroll = jobs * town.workforce * town.wage * .00041 * (.5 + .5 * town.appeal);
     const double share = baseRate[budget.tier] / 18.;
     budget.revenue += payroll * budget.rate * .01 + town.exported * .0006 * share;
     const auto effort = std::array{.80, 1., 1.25}[budget.spending];
@@ -253,4 +269,29 @@ void World::restoreFinances(const QJsonObject &data) {
     auto payers = finance["payers"].toArray();
     for (int i = 0; i < int(projects.size()); i++)
         projects[i].payer = budgetIndex.value(payers[i].toString());
+}
+
+QString World::municipalCode(P p) const {
+    for (auto it = foreign.cbegin(); it != foreign.cend(); ++it)
+        if (it->bounds.contains(p) && it->boundary.contains(p))
+            return it.key();
+    return districts.codeAt(p);
+}
+bool World::playable(P p) const {
+    return map.inside(p) || (shared && foreign.contains(municipalCode(p)));
+}
+bool World::dryLand(P p) const {
+    return playable(p) && map.land(p).water < .5;
+}
+bool World::international(const Project &project) const {
+    if (!shared || !route(project.kind) || project.line.size() < 2)
+        return false;
+    auto a = municipalCode(project.line.first()), b = municipalCode(project.line.last());
+    return a != b && (foreign.contains(a) || foreign.contains(b));
+}
+int World::districtFor(int localId) const {
+    for (int i = 0; i < fixedTowns; ++i)
+        if (towns[i].gov[Local] == localId)
+            return i;
+    return -1;
 }

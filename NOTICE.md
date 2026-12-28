@@ -19,3 +19,8 @@ Use and redistribution of the terrain are subject to the [supplied licence](geog
 Starter route data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [derived database](transport/links.json), [structure data](transport/structures_exact.json) and [rebuild instructions](transport/README.md) are included in this repository.
 
 [Statistics Poland](settlements/README.md) provides the population baseline. Poland's Head Office of Geodesy and Cartography provides the [PRG administrative boundaries](government/README.md), PRNG locality coordinates and BDOT10k local detail. Geometry and statistics were processed for this game. The simulation's results do not represent official forecasts or endorsement.
+
+
+## International multiplayer
+
+[Municipal boundaries and centres](international/cities.json) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The 2025 population observations come from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) under CC0. See the [source revisions and import notes](international/README.md).
