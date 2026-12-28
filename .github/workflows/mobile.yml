@@ -1,0 +1,65 @@
+name: Mobile builds
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.version }}
+  QT_VERSION: '6.10.3'
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Android and Qt toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libgl1-mesa-dev libxkbcommon-dev libegl-dev
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0"
+          python -m pip install aqtinstall==3.3.0
+          python -m aqt install-qt all_os android "$QT_VERSION" android_arm64_v8a --autodesktop -O "$RUNNER_TEMP/Qt"
+      - name: Build and verify ARM64 APK
+        run: bash packaging/mobile/android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: out/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install iOS and host Qt
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          python -m aqt install-qt mac ios "$QT_VERSION" ios --autodesktop -O "$RUNNER_TEMP/Qt"
+      - name: Build and verify unsigned iOS device app
+        run: bash packaging/mobile/ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ios
+          path: out/*.ipa
+          if-no-files-found: error
+          compression-level: 0

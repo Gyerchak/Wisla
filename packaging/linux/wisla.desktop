@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wisła
+Comment=Plan transport and communities across Poland
+Exec=wisla
+Icon=wisla
+Categories=Game;Simulation;
+Terminal=false
