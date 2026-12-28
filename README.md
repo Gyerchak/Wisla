@@ -2,6 +2,8 @@
 
 A country-scale prototype about connecting Polish settlements. The national simulation advances one month at a time. Opening a local area gives you its roads, building tools and optional moving traffic. You can close it without losing projects or interrupting the rest of the country.
 
+![Wisła Poland starting map](docs/start.png)
+
 **[National view](docs/start.png) · [Warszawa](docs/warszawa.png) · [Przeworsk](docs/przeworsk.png) · [Route building](docs/construction.png) · [National accounts](docs/statistics.png)**
 
 ## Government finances
@@ -10,7 +12,7 @@ Press **F2** or click the treasury. Manage separate budgets for the selected mun
 
 ## Play
 
-[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate **Poland-2026.1.wmap** download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
+[Get the release](https://github.com/Gyerchak/Wisla/releases/latest) and choose your platform. The game uses a separate [Poland-2026.1.wmap](https://github.com/Gyerchak/Wisla/releases/download/v0.1.0/Poland-2026.1.wmap) download (642 MB). Allow about 3.5 GB free during first setup. After the map is installed, play offline.
 
 | System | Package |
 |---|---|

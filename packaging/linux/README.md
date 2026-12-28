@@ -1,6 +1,6 @@
 # Linux x86-64 packages
 
-Use one distribution. The map is downloaded separately at first start. The executable and packages use the same local game data format.
+Choose one package. The optional [download helper](https://github.com/Gyerchak/Wisla/releases/latest/download/Wisla-linux.sh) checks SHA-256 and prints installation instructions. Save it, review it, then use e.g. `bash Wisla-linux.sh arch` or `bash Wisla-linux.sh appimage`. The map is downloaded separately at first start. The executable and packages use the same local game data format.
 
 | Package | Installation |
 |---|---|

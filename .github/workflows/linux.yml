@@ -31,6 +31,8 @@ jobs:
         run: |
           desktop-file-validate packaging/linux/wisla.desktop
           bash packaging/linux/build.sh "$VERSION"
+          sed "s/@VERSION@/$VERSION/g" packaging/linux/get.sh > dist-linux/Wisla-linux.sh
+          bash -n dist-linux/Wisla-linux.sh
       - name: Verify native installation and export offline image
         run: |
           docker build --file packaging/linux/Dockerfile --tag "wisla:$VERSION" dist-linux

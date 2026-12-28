@@ -9,7 +9,7 @@ files={f'Wisla-{v}-{suffix}' for suffix in (
     'windows-x64-setup.exe','windows-x64.zip','macos-arm64.dmg',
     'android-arm64.apk','ios-unsigned.ipa','linux-x86_64.tar.gz','x86_64.AppImage',
     '1_amd64.deb','1.x86_64.rpm','1-x86_64.pkg.tar.zst','container-linux-x86_64.tar.gz')}
-files.add('Wisla-container.sh')
+files.update({'Wisla-container.sh','Wisla-linux.sh'})
 found={p.name for p in root.iterdir() if p.is_file() and p.stat().st_size>0}
 if found!=files:
     raise SystemExit(f'Package set mismatch: {found ^ files}')

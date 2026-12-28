@@ -61,8 +61,9 @@ jobs:
           Copy-Item build/Release/wisla.exe, NOTICE.md, licenses portable -Recurse
           & "$qt/bin/windeployqt.exe" --release --no-translations --compiler-runtime portable/wisla.exe
           if ($LASTEXITCODE) { exit 1 }
-          $env:QT_QPA_PLATFORM = "offscreen"
-          $check = Start-Process portable/wisla.exe -ArgumentList '--smoke' -Wait -PassThru
+          $env:QT_QPA_PLATFORM = "windows"
+          $check = Start-Process portable/wisla.exe -ArgumentList '--smoke' -PassThru
+          if (-not $check.WaitForExit(60000)) { $check.Kill(); throw "Windows runtime smoke check timed out" }
           if ($check.ExitCode -ne 0) { throw "Windows runtime smoke check failed" }
           Compress-Archive portable/* "out/Wisla-$env:VERSION-windows-x64.zip"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" packaging/windows/wisla.iss
@@ -99,7 +100,7 @@ jobs:
           codesign --force --deep --sign - stage/Wisla.app
           codesign --verify --deep --strict stage/Wisla.app
           xcrun lipo stage/Wisla.app/Contents/MacOS/wisla -verify_arch arm64
-          QT_QPA_PLATFORM=offscreen stage/Wisla.app/Contents/MacOS/wisla --smoke
+          QT_QPA_PLATFORM=cocoa stage/Wisla.app/Contents/MacOS/wisla --smoke
           ln -s /Applications stage/Applications
           hdiutil create -volname Wisla -srcfolder stage -format UDZO "out/Wisla-$VERSION-macos-arm64.dmg"
           hdiutil verify "out/Wisla-$VERSION-macos-arm64.dmg"
