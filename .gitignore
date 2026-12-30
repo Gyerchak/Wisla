@@ -25,3 +25,5 @@ __pycache__/
 /dist-linux/
 /build-mobile/
 /international/cache/
+/neighbourhoods/
+/vector-cache/

@@ -173,21 +173,29 @@ void survey(const QString &path, const QSet<QString> &counties, const QJsonObjec
 }
 } // namespace
 
-int main() try {
+int main(int argc, char **argv) try {
     auto towns = load("settlements/cities.json").array();
     for (auto entry : load("settlements/rural.json").array())
         towns.append(entry);
     auto areas = load("government/areas.json").object();
     const auto pilot = load("geography/stock.json").object().keys();
     QSet<QString> counties(pilot.begin(), pilot.end());
-    survey("settlements/buildings.ndjson", counties, areas, towns);
-    QDir extra("settlements/extra");
-    for (const auto &name : extra.entryList({"????"}, QDir::Dirs | QDir::NoSymLinks)) {
-        auto path = extra.filePath(name + "/buildings.ndjson");
-        if (!counties.contains(name) && QFile::exists(path))
-            survey(path, {name}, areas, towns);
+    if (argc == 1)
+        survey("settlements/buildings.ndjson", counties, areas, towns);
+    for (const QString root : {"settlements/extra", "national/extra"}) {
+        QDir extra(root);
+        for (const auto &name : extra.entryList({"????"}, QDir::Dirs | QDir::NoSymLinks)) {
+            if (argc > 1 && name != QString::fromLatin1(argv[1]))
+                continue;
+            auto path = extra.filePath(name + "/buildings.ndjson");
+            if (!counties.contains(name) && QFile::exists(path)) {
+                survey(path, {name}, areas, towns);
+                counties.insert(name);
+            }
+        }
     }
-
+    if (argc > 1 && rows.empty())
+        throw std::runtime_error("No county layer");
     QJsonObject output;
     for (const auto &[key, row] : rows) {
         const auto &[id, levels, style] = key;

@@ -24,3 +24,12 @@ Starter route data © [OpenStreetMap contributors](https://www.openstreetmap.org
 ## International multiplayer
 
 [Municipal boundaries and centres](international/cities.json) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The 2025 population observations come from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) under CC0. See the [source revisions and import notes](international/README.md).
+
+
+## Continental data
+
+The [territory and population tables](atlas/README.md) adapt public-domain Natural Earth shapes, © [GeoNames](https://www.geonames.org/) place names and administrative data, and [World Bank World Development Indicators](https://data.worldbank.org/indicator/SP.POP.TOTL) population figures. GeoNames and the World Bank datasets are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The atlas joins, simplifies, filters, adjusts display anchors and estimates catchments. In-game totals and projections are independent game estimates.
+
+[GEBCO Compilation Group (2024), GEBCO 2024 Grid](https://doi.org/10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f) supplies averaged relief. The modified product is unsuitable for navigation. Natural Earth provides simplified river and lake outlines. See [landscape sources](landscape/README.md) for modifications and Copernicus credits.
+
+The [Polish provincial packs](national/README.md) use GUGiK BDOT10k. [Neighbourhood extracts](src/neighbourhood/README.md) and [optional visible vector tiles](src/vectorcity/README.md) contain © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [bundled derived database](src/neighbourhood/samples) is available in this repository. No third-party game assets are required.

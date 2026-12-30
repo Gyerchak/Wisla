@@ -1,6 +1,14 @@
 # Verification record
 
-## Multiplayer release
+## 0.4.0 continental release
+
+On 30 December 2026 the native release build passed 13 CTest suites on Linux. Tests run on isolated game saves. The atlas test checks links and construction across the map, country population totals, jurisdiction assignment, balanced cross-border moves, country-specific spending and planning, and byte-serialized save restoration. The TCP scenarios include eight seats in the Polish room and Warsaw, Berlin and Ulaanbaatar in the atlas. The latter builds on each client, then uses a host railway and checks synchronized supply and national planning. This is a local socket test, not a wide-area latency test.
+
+The initial atlas has 7,922 district economies and 10,823 accounts including the shared works fund. Grid verification covers all 380 Polish counties. The national importer regenerated each of the 369 new counties from both original layers and compared all four output files. The housing check joins all 3,203 districts and the world test independently verifies the statistical totals. The local view tests include Warsaw, Szczecin, Przeworsk and five foreign centres. The interaction test also switches maps, disambiguates Nowa Wieś, finds Ulaanbaatar, checks pointer-anchored zoom and saves, and renders local 3D views.
+
+The 0.4.0 prototype initially rejected an atlas snapshot after a round trip through Qt 6.12.1 JSON. One foreign county lookup failed with mixed character encodings among adjacent keys. Region and county identifiers in [the importer](../src/atlas.cpp) now use percent-encoded ASCII while preserving the original labels. [The atlas test](../tests/atlas.cpp) checks the affected Russian district after serialization. [The previous release](https://github.com/Gyerchak/Wisla/releases/tag/v0.3.0) had no continental atlas.
+
+## 0.3.0 multiplayer release
 
 The C++ test suite includes eight players on local TCP sockets, area and clock restrictions, wrong room codes, occupancy conflicts, grants, private city workload, shared passenger and freight flow, an international train alignment, disconnection, restoring checkpoints and room capacity. The offscreen interface test opens the lobby, starts a loopback host and guest, places a guest building and builds a host link. No physical two-device or remote VPN test was performed. The generated multiplayer PNGs could not be inspected with /rea and were reviewed visually.
 

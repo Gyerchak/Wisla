@@ -1,0 +1,1890 @@
+{
+  "counties": {
+    "0201": {
+      "layer": "national",
+      "buildings": 37929,
+      "streets": 38539
+    },
+    "0202": {
+      "layer": "national",
+      "buildings": 29657,
+      "streets": 13661
+    },
+    "0203": {
+      "layer": "national",
+      "buildings": 21007,
+      "streets": 9974
+    },
+    "0204": {
+      "layer": "national",
+      "buildings": 19326,
+      "streets": 13899
+    },
+    "0205": {
+      "layer": "national",
+      "buildings": 18177,
+      "streets": 12807
+    },
+    "0206": {
+      "layer": "national",
+      "buildings": 26001,
+      "streets": 15672
+    },
+    "0207": {
+      "layer": "national",
+      "buildings": 13491,
+      "streets": 11870
+    },
+    "0208": {
+      "layer": "national",
+      "buildings": 54881,
+      "streets": 51645
+    },
+    "0209": {
+      "layer": "national",
+      "buildings": 26714,
+      "streets": 13989
+    },
+    "0210": {
+      "layer": "national",
+      "buildings": 21212,
+      "streets": 14007
+    },
+    "0211": {
+      "layer": "national",
+      "buildings": 29278,
+      "streets": 16872
+    },
+    "0212": {
+      "layer": "national",
+      "buildings": 21808,
+      "streets": 17297
+    },
+    "0213": {
+      "layer": "national",
+      "buildings": 19878,
+      "streets": 17190
+    },
+    "0214": {
+      "layer": "national",
+      "buildings": 45814,
+      "streets": 24342
+    },
+    "0215": {
+      "layer": "national",
+      "buildings": 26280,
+      "streets": 13657
+    },
+    "0216": {
+      "layer": "national",
+      "buildings": 25451,
+      "streets": 16834
+    },
+    "0217": {
+      "layer": "national",
+      "buildings": 22561,
+      "streets": 11526
+    },
+    "0218": {
+      "layer": "national",
+      "buildings": 27083,
+      "streets": 14441
+    },
+    "0219": {
+      "layer": "national",
+      "buildings": 42216,
+      "streets": 21564
+    },
+    "0220": {
+      "layer": "national",
+      "buildings": 39420,
+      "streets": 22301
+    },
+    "0221": {
+      "layer": "national",
+      "buildings": 15016,
+      "streets": 14116
+    },
+    "0222": {
+      "layer": "national",
+      "buildings": 21581,
+      "streets": 14899
+    },
+    "0223": {
+      "layer": "national",
+      "buildings": 75046,
+      "streets": 30304
+    },
+    "0224": {
+      "layer": "national",
+      "buildings": 30292,
+      "streets": 18646
+    },
+    "0225": {
+      "layer": "national",
+      "buildings": 33888,
+      "streets": 18029
+    },
+    "0226": {
+      "layer": "national",
+      "buildings": 17400,
+      "streets": 11755
+    },
+    "0261": {
+      "layer": "national",
+      "buildings": 14905,
+      "streets": 5183
+    },
+    "0262": {
+      "layer": "national",
+      "buildings": 12081,
+      "streets": 4941
+    },
+    "0264": {
+      "layer": "base"
+    },
+    "0265": {
+      "layer": "national",
+      "buildings": 13037,
+      "streets": 6401
+    },
+    "0401": {
+      "layer": "national",
+      "buildings": 27356,
+      "streets": 9218
+    },
+    "0402": {
+      "layer": "national",
+      "buildings": 42796,
+      "streets": 19150
+    },
+    "0403": {
+      "layer": "national",
+      "buildings": 65433,
+      "streets": 30018
+    },
+    "0404": {
+      "layer": "national",
+      "buildings": 25067,
+      "streets": 7737
+    },
+    "0405": {
+      "layer": "national",
+      "buildings": 27260,
+      "streets": 11484
+    },
+    "0406": {
+      "layer": "national",
+      "buildings": 22569,
+      "streets": 11576
+    },
+    "0407": {
+      "layer": "national",
+      "buildings": 59781,
+      "streets": 15094
+    },
+    "0408": {
+      "layer": "national",
+      "buildings": 39058,
+      "streets": 20805
+    },
+    "0409": {
+      "layer": "national",
+      "buildings": 30133,
+      "streets": 7530
+    },
+    "0410": {
+      "layer": "national",
+      "buildings": 40662,
+      "streets": 16584
+    },
+    "0411": {
+      "layer": "national",
+      "buildings": 29662,
+      "streets": 8914
+    },
+    "0412": {
+      "layer": "national",
+      "buildings": 24831,
+      "streets": 11317
+    },
+    "0413": {
+      "layer": "national",
+      "buildings": 22491,
+      "streets": 8973
+    },
+    "0414": {
+      "layer": "national",
+      "buildings": 48985,
+      "streets": 28297
+    },
+    "0415": {
+      "layer": "national",
+      "buildings": 56845,
+      "streets": 29156
+    },
+    "0416": {
+      "layer": "national",
+      "buildings": 30115,
+      "streets": 17945
+    },
+    "0417": {
+      "layer": "national",
+      "buildings": 19996,
+      "streets": 7204
+    },
+    "0418": {
+      "layer": "national",
+      "buildings": 58847,
+      "streets": 24589
+    },
+    "0419": {
+      "layer": "national",
+      "buildings": 39638,
+      "streets": 13885
+    },
+    "0461": {
+      "layer": "national",
+      "buildings": 43257,
+      "streets": 15660
+    },
+    "0462": {
+      "layer": "national",
+      "buildings": 17954,
+      "streets": 4038
+    },
+    "0463": {
+      "layer": "national",
+      "buildings": 25696,
+      "streets": 11558
+    },
+    "0464": {
+      "layer": "national",
+      "buildings": 16367,
+      "streets": 5647
+    },
+    "0601": {
+      "layer": "national",
+      "buildings": 96448,
+      "streets": 53586
+    },
+    "0602": {
+      "layer": "national",
+      "buildings": 78866,
+      "streets": 50697
+    },
+    "0603": {
+      "layer": "national",
+      "buildings": 64128,
+      "streets": 33605
+    },
+    "0604": {
+      "layer": "national",
+      "buildings": 44759,
+      "streets": 18064
+    },
+    "0605": {
+      "layer": "national",
+      "buildings": 38009,
+      "streets": 21668
+    },
+    "0606": {
+      "layer": "national",
+      "buildings": 52624,
+      "streets": 23606
+    },
+    "0607": {
+      "layer": "national",
+      "buildings": 67657,
+      "streets": 26378
+    },
+    "0608": {
+      "layer": "national",
+      "buildings": 71055,
+      "streets": 27144
+    },
+    "0609": {
+      "layer": "national",
+      "buildings": 136260,
+      "streets": 47732
+    },
+    "0610": {
+      "layer": "national",
+      "buildings": 36666,
+      "streets": 15771
+    },
+    "0611": {
+      "layer": "national",
+      "buildings": 76527,
+      "streets": 25416
+    },
+    "0612": {
+      "layer": "national",
+      "buildings": 49017,
+      "streets": 23206
+    },
+    "0613": {
+      "layer": "national",
+      "buildings": 29882,
+      "streets": 13855
+    },
+    "0614": {
+      "layer": "national",
+      "buildings": 59537,
+      "streets": 26176
+    },
+    "0615": {
+      "layer": "national",
+      "buildings": 47914,
+      "streets": 15525
+    },
+    "0616": {
+      "layer": "national",
+      "buildings": 38357,
+      "streets": 14950
+    },
+    "0617": {
+      "layer": "national",
+      "buildings": 32503,
+      "streets": 15510
+    },
+    "0618": {
+      "layer": "national",
+      "buildings": 60201,
+      "streets": 27862
+    },
+    "0619": {
+      "layer": "national",
+      "buildings": 29759,
+      "streets": 22081
+    },
+    "0620": {
+      "layer": "national",
+      "buildings": 91675,
+      "streets": 42533
+    },
+    "0661": {
+      "layer": "national",
+      "buildings": 15250,
+      "streets": 5090
+    },
+    "0662": {
+      "layer": "national",
+      "buildings": 11751,
+      "streets": 4902
+    },
+    "0663": {
+      "layer": "national",
+      "buildings": 39453,
+      "streets": 19322
+    },
+    "0664": {
+      "layer": "national",
+      "buildings": 11004,
+      "streets": 5151
+    },
+    "0801": {
+      "layer": "national",
+      "buildings": 39455,
+      "streets": 21936
+    },
+    "0802": {
+      "layer": "national",
+      "buildings": 28848,
+      "streets": 25353
+    },
+    "0803": {
+      "layer": "national",
+      "buildings": 27535,
+      "streets": 22847
+    },
+    "0804": {
+      "layer": "national",
+      "buildings": 35963,
+      "streets": 18613
+    },
+    "0805": {
+      "layer": "national",
+      "buildings": 21491,
+      "streets": 13821
+    },
+    "0806": {
+      "layer": "national",
+      "buildings": 28130,
+      "streets": 18621
+    },
+    "0807": {
+      "layer": "national",
+      "buildings": 19314,
+      "streets": 21209
+    },
+    "0808": {
+      "layer": "national",
+      "buildings": 23588,
+      "streets": 17692
+    },
+    "0809": {
+      "layer": "national",
+      "buildings": 42121,
+      "streets": 27456
+    },
+    "0810": {
+      "layer": "national",
+      "buildings": 32526,
+      "streets": 24783
+    },
+    "0811": {
+      "layer": "national",
+      "buildings": 41190,
+      "streets": 34722
+    },
+    "0812": {
+      "layer": "national",
+      "buildings": 24417,
+      "streets": 10968
+    },
+    "0861": {
+      "layer": "national",
+      "buildings": 20949,
+      "streets": 6327
+    },
+    "0862": {
+      "layer": "national",
+      "buildings": 26528,
+      "streets": 11891
+    },
+    "1001": {
+      "layer": "national",
+      "buildings": 61105,
+      "streets": 22832
+    },
+    "1002": {
+      "layer": "national",
+      "buildings": 45859,
+      "streets": 11437
+    },
+    "1003": {
+      "layer": "national",
+      "buildings": 41472,
+      "streets": 13271
+    },
+    "1004": {
+      "layer": "national",
+      "buildings": 36338,
+      "streets": 8419
+    },
+    "1005": {
+      "layer": "national",
+      "buildings": 60962,
+      "streets": 13420
+    },
+    "1006": {
+      "layer": "national",
+      "buildings": 54485,
+      "streets": 14124
+    },
+    "1007": {
+      "layer": "national",
+      "buildings": 62534,
+      "streets": 19742
+    },
+    "1008": {
+      "layer": "national",
+      "buildings": 55850,
+      "streets": 14433
+    },
+    "1009": {
+      "layer": "national",
+      "buildings": 42976,
+      "streets": 13864
+    },
+    "1010": {
+      "layer": "national",
+      "buildings": 81947,
+      "streets": 30147
+    },
+    "1011": {
+      "layer": "national",
+      "buildings": 40567,
+      "streets": 10782
+    },
+    "1012": {
+      "layer": "national",
+      "buildings": 81643,
+      "streets": 29068
+    },
+    "1013": {
+      "layer": "national",
+      "buildings": 37928,
+      "streets": 12671
+    },
+    "1014": {
+      "layer": "national",
+      "buildings": 81891,
+      "streets": 21559
+    },
+    "1015": {
+      "layer": "national",
+      "buildings": 40183,
+      "streets": 10612
+    },
+    "1016": {
+      "layer": "national",
+      "buildings": 70838,
+      "streets": 21363
+    },
+    "1017": {
+      "layer": "national",
+      "buildings": 59392,
+      "streets": 19895
+    },
+    "1018": {
+      "layer": "national",
+      "buildings": 35705,
+      "streets": 9676
+    },
+    "1019": {
+      "layer": "national",
+      "buildings": 34011,
+      "streets": 8369
+    },
+    "1020": {
+      "layer": "national",
+      "buildings": 92832,
+      "streets": 19330
+    },
+    "1021": {
+      "layer": "national",
+      "buildings": 23499,
+      "streets": 7003
+    },
+    "1061": {
+      "layer": "base"
+    },
+    "1062": {
+      "layer": "national",
+      "buildings": 19352,
+      "streets": 5080
+    },
+    "1063": {
+      "layer": "national",
+      "buildings": 13361,
+      "streets": 2974
+    },
+    "1201": {
+      "layer": "national",
+      "buildings": 59183,
+      "streets": 21374
+    },
+    "1202": {
+      "layer": "national",
+      "buildings": 53943,
+      "streets": 19308
+    },
+    "1203": {
+      "layer": "national",
+      "buildings": 43931,
+      "streets": 17596
+    },
+    "1204": {
+      "layer": "national",
+      "buildings": 40009,
+      "streets": 15025
+    },
+    "1205": {
+      "layer": "national",
+      "buildings": 55152,
+      "streets": 29146
+    },
+    "1206": {
+      "layer": "national",
+      "buildings": 156856,
+      "streets": 50847
+    },
+    "1207": {
+      "layer": "national",
+      "buildings": 72099,
+      "streets": 35604
+    },
+    "1208": {
+      "layer": "national",
+      "buildings": 43121,
+      "streets": 11928
+    },
+    "1209": {
+      "layer": "national",
+      "buildings": 69298,
+      "streets": 34785
+    },
+    "1210": {
+      "layer": "national",
+      "buildings": 105979,
+      "streets": 55461
+    },
+    "1211": {
+      "layer": "national",
+      "buildings": 115605,
+      "streets": 40559
+    },
+    "1212": {
+      "layer": "national",
+      "buildings": 50900,
+      "streets": 20250
+    },
+    "1213": {
+      "layer": "national",
+      "buildings": 52547,
+      "streets": 19147
+    },
+    "1214": {
+      "layer": "national",
+      "buildings": 33970,
+      "streets": 6972
+    },
+    "1215": {
+      "layer": "national",
+      "buildings": 47012,
+      "streets": 26349
+    },
+    "1216": {
+      "layer": "national",
+      "buildings": 119256,
+      "streets": 45049
+    },
+    "1217": {
+      "layer": "national",
+      "buildings": 37311,
+      "streets": 11579
+    },
+    "1218": {
+      "layer": "national",
+      "buildings": 68969,
+      "streets": 28903
+    },
+    "1219": {
+      "layer": "national",
+      "buildings": 68668,
+      "streets": 19363
+    },
+    "1261": {
+      "layer": "base"
+    },
+    "1262": {
+      "layer": "national",
+      "buildings": 18893,
+      "streets": 5951
+    },
+    "1263": {
+      "layer": "national",
+      "buildings": 19632,
+      "streets": 7171
+    },
+    "1401": {
+      "layer": "national",
+      "buildings": 33428,
+      "streets": 13878
+    },
+    "1402": {
+      "layer": "national",
+      "buildings": 43398,
+      "streets": 19529
+    },
+    "1403": {
+      "layer": "national",
+      "buildings": 77346,
+      "streets": 30141
+    },
+    "1404": {
+      "layer": "national",
+      "buildings": 26865,
+      "streets": 10853
+    },
+    "1405": {
+      "layer": "national",
+      "buildings": 49030,
+      "streets": 15401
+    },
+    "1406": {
+      "layer": "national",
+      "buildings": 79417,
+      "streets": 26750
+    },
+    "1407": {
+      "layer": "national",
+      "buildings": 45484,
+      "streets": 16585
+    },
+    "1408": {
+      "layer": "national",
+      "buildings": 53548,
+      "streets": 18629
+    },
+    "1409": {
+      "layer": "national",
+      "buildings": 36713,
+      "streets": 10616
+    },
+    "1410": {
+      "layer": "national",
+      "buildings": 32624,
+      "streets": 12481
+    },
+    "1411": {
+      "layer": "national",
+      "buildings": 34665,
+      "streets": 13218
+    },
+    "1412": {
+      "layer": "national",
+      "buildings": 91147,
+      "streets": 36477
+    },
+    "1413": {
+      "layer": "national",
+      "buildings": 45225,
+      "streets": 20800
+    },
+    "1414": {
+      "layer": "national",
+      "buildings": 44780,
+      "streets": 15372
+    },
+    "1415": {
+      "layer": "national",
+      "buildings": 70644,
+      "streets": 31136
+    },
+    "1416": {
+      "layer": "national",
+      "buildings": 51948,
+      "streets": 21826
+    },
+    "1417": {
+      "layer": "national",
+      "buildings": 62144,
+      "streets": 22874
+    },
+    "1418": {
+      "layer": "national",
+      "buildings": 85855,
+      "streets": 24796
+    },
+    "1419": {
+      "layer": "national",
+      "buildings": 73566,
+      "streets": 33935
+    },
+    "1420": {
+      "layer": "national",
+      "buildings": 59272,
+      "streets": 27422
+    },
+    "1421": {
+      "layer": "national",
+      "buildings": 59671,
+      "streets": 16755
+    },
+    "1422": {
+      "layer": "national",
+      "buildings": 33458,
+      "streets": 15272
+    },
+    "1423": {
+      "layer": "national",
+      "buildings": 41642,
+      "streets": 19293
+    },
+    "1424": {
+      "layer": "national",
+      "buildings": 35818,
+      "streets": 15273
+    },
+    "1425": {
+      "layer": "national",
+      "buildings": 106281,
+      "streets": 25474
+    },
+    "1426": {
+      "layer": "national",
+      "buildings": 79821,
+      "streets": 29238
+    },
+    "1427": {
+      "layer": "national",
+      "buildings": 31460,
+      "streets": 15273
+    },
+    "1428": {
+      "layer": "national",
+      "buildings": 46344,
+      "streets": 15711
+    },
+    "1429": {
+      "layer": "national",
+      "buildings": 48147,
+      "streets": 15042
+    },
+    "1430": {
+      "layer": "national",
+      "buildings": 28283,
+      "streets": 10308
+    },
+    "1432": {
+      "layer": "national",
+      "buildings": 60000,
+      "streets": 18676
+    },
+    "1433": {
+      "layer": "national",
+      "buildings": 63189,
+      "streets": 21505
+    },
+    "1434": {
+      "layer": "national",
+      "buildings": 116965,
+      "streets": 35941
+    },
+    "1435": {
+      "layer": "national",
+      "buildings": 51894,
+      "streets": 19310
+    },
+    "1436": {
+      "layer": "national",
+      "buildings": 30536,
+      "streets": 7263
+    },
+    "1437": {
+      "layer": "national",
+      "buildings": 27579,
+      "streets": 14393
+    },
+    "1438": {
+      "layer": "national",
+      "buildings": 37050,
+      "streets": 15204
+    },
+    "1461": {
+      "layer": "national",
+      "buildings": 10996,
+      "streets": 3657
+    },
+    "1462": {
+      "layer": "national",
+      "buildings": 19855,
+      "streets": 9159
+    },
+    "1463": {
+      "layer": "national",
+      "buildings": 43195,
+      "streets": 10753
+    },
+    "1464": {
+      "layer": "national",
+      "buildings": 16055,
+      "streets": 3955
+    },
+    "1465": {
+      "layer": "base"
+    },
+    "1601": {
+      "layer": "national",
+      "buildings": 35826,
+      "streets": 14464
+    },
+    "1602": {
+      "layer": "national",
+      "buildings": 24013,
+      "streets": 10277
+    },
+    "1603": {
+      "layer": "national",
+      "buildings": 42874,
+      "streets": 14174
+    },
+    "1604": {
+      "layer": "national",
+      "buildings": 33811,
+      "streets": 12493
+    },
+    "1605": {
+      "layer": "national",
+      "buildings": 30594,
+      "streets": 9808
+    },
+    "1606": {
+      "layer": "national",
+      "buildings": 22389,
+      "streets": 10866
+    },
+    "1607": {
+      "layer": "national",
+      "buildings": 56970,
+      "streets": 19746
+    },
+    "1608": {
+      "layer": "national",
+      "buildings": 42694,
+      "streets": 17023
+    },
+    "1609": {
+      "layer": "national",
+      "buildings": 82285,
+      "streets": 25287
+    },
+    "1610": {
+      "layer": "national",
+      "buildings": 32521,
+      "streets": 9555
+    },
+    "1611": {
+      "layer": "national",
+      "buildings": 40959,
+      "streets": 15490
+    },
+    "1661": {
+      "layer": "national",
+      "buildings": 29257,
+      "streets": 8055
+    },
+    "1801": {
+      "layer": "national",
+      "buildings": 10800,
+      "streets": 11506
+    },
+    "1802": {
+      "layer": "national",
+      "buildings": 35369,
+      "streets": 18875
+    },
+    "1803": {
+      "layer": "national",
+      "buildings": 69431,
+      "streets": 27470
+    },
+    "1804": {
+      "layer": "national",
+      "buildings": 59833,
+      "streets": 24270
+    },
+    "1805": {
+      "layer": "national",
+      "buildings": 55181,
+      "streets": 25382
+    },
+    "1806": {
+      "layer": "national",
+      "buildings": 44030,
+      "streets": 26620
+    },
+    "1807": {
+      "layer": "national",
+      "buildings": 57427,
+      "streets": 28653
+    },
+    "1808": {
+      "layer": "national",
+      "buildings": 40511,
+      "streets": 20195
+    },
+    "1809": {
+      "layer": "national",
+      "buildings": 38859,
+      "streets": 19018
+    },
+    "1810": {
+      "layer": "national",
+      "buildings": 45239,
+      "streets": 16305
+    },
+    "1811": {
+      "layer": "national",
+      "buildings": 66295,
+      "streets": 25907
+    },
+    "1812": {
+      "layer": "national",
+      "buildings": 45626,
+      "streets": 22033
+    },
+    "1813": {
+      "layer": "national",
+      "buildings": 42684,
+      "streets": 23785
+    },
+    "1814": {
+      "layer": "extra",
+      "buildings": 47488,
+      "streets": 18088
+    },
+    "1815": {
+      "layer": "national",
+      "buildings": 39465,
+      "streets": 21248
+    },
+    "1816": {
+      "layer": "national",
+      "buildings": 109344,
+      "streets": 44556
+    },
+    "1817": {
+      "layer": "national",
+      "buildings": 38278,
+      "streets": 21623
+    },
+    "1818": {
+      "layer": "national",
+      "buildings": 42898,
+      "streets": 24030
+    },
+    "1819": {
+      "layer": "national",
+      "buildings": 34200,
+      "streets": 18625
+    },
+    "1820": {
+      "layer": "national",
+      "buildings": 31359,
+      "streets": 14326
+    },
+    "1821": {
+      "layer": "national",
+      "buildings": 16547,
+      "streets": 13512
+    },
+    "1861": {
+      "layer": "national",
+      "buildings": 11781,
+      "streets": 4735
+    },
+    "1862": {
+      "layer": "national",
+      "buildings": 9896,
+      "streets": 4850
+    },
+    "1863": {
+      "layer": "base"
+    },
+    "1864": {
+      "layer": "national",
+      "buildings": 13231,
+      "streets": 3702
+    },
+    "2001": {
+      "layer": "national",
+      "buildings": 41947,
+      "streets": 18536
+    },
+    "2002": {
+      "layer": "national",
+      "buildings": 105548,
+      "streets": 54077
+    },
+    "2003": {
+      "layer": "national",
+      "buildings": 52006,
+      "streets": 15874
+    },
+    "2004": {
+      "layer": "national",
+      "buildings": 27010,
+      "streets": 10909
+    },
+    "2005": {
+      "layer": "national",
+      "buildings": 42894,
+      "streets": 14221
+    },
+    "2006": {
+      "layer": "national",
+      "buildings": 30219,
+      "streets": 12412
+    },
+    "2007": {
+      "layer": "national",
+      "buildings": 47633,
+      "streets": 21582
+    },
+    "2008": {
+      "layer": "national",
+      "buildings": 40130,
+      "streets": 13395
+    },
+    "2009": {
+      "layer": "national",
+      "buildings": 18406,
+      "streets": 10998
+    },
+    "2010": {
+      "layer": "national",
+      "buildings": 42287,
+      "streets": 24669
+    },
+    "2011": {
+      "layer": "national",
+      "buildings": 63678,
+      "streets": 23197
+    },
+    "2012": {
+      "layer": "national",
+      "buildings": 31300,
+      "streets": 15820
+    },
+    "2013": {
+      "layer": "national",
+      "buildings": 47532,
+      "streets": 14723
+    },
+    "2014": {
+      "layer": "national",
+      "buildings": 23078,
+      "streets": 9531
+    },
+    "2061": {
+      "layer": "national",
+      "buildings": 37469,
+      "streets": 15269
+    },
+    "2062": {
+      "layer": "national",
+      "buildings": 9710,
+      "streets": 3398
+    },
+    "2063": {
+      "layer": "national",
+      "buildings": 13509,
+      "streets": 4867
+    },
+    "2201": {
+      "layer": "national",
+      "buildings": 40408,
+      "streets": 31224
+    },
+    "2202": {
+      "layer": "national",
+      "buildings": 39778,
+      "streets": 22522
+    },
+    "2203": {
+      "layer": "national",
+      "buildings": 24774,
+      "streets": 19494
+    },
+    "2204": {
+      "layer": "national",
+      "buildings": 41542,
+      "streets": 20347
+    },
+    "2205": {
+      "layer": "national",
+      "buildings": 78670,
+      "streets": 32782
+    },
+    "2206": {
+      "layer": "national",
+      "buildings": 44458,
+      "streets": 27052
+    },
+    "2207": {
+      "layer": "national",
+      "buildings": 24228,
+      "streets": 17071
+    },
+    "2208": {
+      "layer": "national",
+      "buildings": 22357,
+      "streets": 16531
+    },
+    "2209": {
+      "layer": "national",
+      "buildings": 17667,
+      "streets": 7031
+    },
+    "2210": {
+      "layer": "national",
+      "buildings": 19777,
+      "streets": 9979
+    },
+    "2211": {
+      "layer": "national",
+      "buildings": 43011,
+      "streets": 21564
+    },
+    "2212": {
+      "layer": "national",
+      "buildings": 43105,
+      "streets": 34987
+    },
+    "2213": {
+      "layer": "national",
+      "buildings": 57467,
+      "streets": 34201
+    },
+    "2214": {
+      "layer": "national",
+      "buildings": 30236,
+      "streets": 13982
+    },
+    "2215": {
+      "layer": "national",
+      "buildings": 73458,
+      "streets": 45370
+    },
+    "2216": {
+      "layer": "national",
+      "buildings": 15342,
+      "streets": 9374
+    },
+    "2261": {
+      "layer": "base"
+    },
+    "2262": {
+      "layer": "base"
+    },
+    "2263": {
+      "layer": "national",
+      "buildings": 11267,
+      "streets": 5673
+    },
+    "2264": {
+      "layer": "base"
+    },
+    "2401": {
+      "layer": "national",
+      "buildings": 68063,
+      "streets": 15588
+    },
+    "2402": {
+      "layer": "national",
+      "buildings": 70707,
+      "streets": 24614
+    },
+    "2403": {
+      "layer": "national",
+      "buildings": 78467,
+      "streets": 29478
+    },
+    "2404": {
+      "layer": "national",
+      "buildings": 104363,
+      "streets": 26347
+    },
+    "2405": {
+      "layer": "national",
+      "buildings": 47536,
+      "streets": 18182
+    },
+    "2406": {
+      "layer": "national",
+      "buildings": 62223,
+      "streets": 14276
+    },
+    "2407": {
+      "layer": "national",
+      "buildings": 41282,
+      "streets": 15221
+    },
+    "2408": {
+      "layer": "national",
+      "buildings": 36482,
+      "streets": 11532
+    },
+    "2409": {
+      "layer": "national",
+      "buildings": 44880,
+      "streets": 12269
+    },
+    "2410": {
+      "layer": "national",
+      "buildings": 44365,
+      "streets": 17742
+    },
+    "2411": {
+      "layer": "national",
+      "buildings": 44612,
+      "streets": 14637
+    },
+    "2412": {
+      "layer": "national",
+      "buildings": 32742,
+      "streets": 9957
+    },
+    "2413": {
+      "layer": "national",
+      "buildings": 63384,
+      "streets": 21925
+    },
+    "2414": {
+      "layer": "national",
+      "buildings": 23970,
+      "streets": 7412
+    },
+    "2415": {
+      "layer": "national",
+      "buildings": 60073,
+      "streets": 16713
+    },
+    "2416": {
+      "layer": "national",
+      "buildings": 68519,
+      "streets": 19949
+    },
+    "2417": {
+      "layer": "national",
+      "buildings": 82632,
+      "streets": 22709
+    },
+    "2461": {
+      "layer": "national",
+      "buildings": 37288,
+      "streets": 12188
+    },
+    "2462": {
+      "layer": "national",
+      "buildings": 27679,
+      "streets": 7186
+    },
+    "2463": {
+      "layer": "national",
+      "buildings": 9291,
+      "streets": 3662
+    },
+    "2464": {
+      "layer": "national",
+      "buildings": 48960,
+      "streets": 12137
+    },
+    "2465": {
+      "layer": "national",
+      "buildings": 34115,
+      "streets": 10047
+    },
+    "2466": {
+      "layer": "national",
+      "buildings": 30630,
+      "streets": 14323
+    },
+    "2467": {
+      "layer": "national",
+      "buildings": 16429,
+      "streets": 6786
+    },
+    "2468": {
+      "layer": "national",
+      "buildings": 25719,
+      "streets": 8447
+    },
+    "2469": {
+      "layer": "base"
+    },
+    "2470": {
+      "layer": "national",
+      "buildings": 16531,
+      "streets": 5654
+    },
+    "2471": {
+      "layer": "national",
+      "buildings": 12382,
+      "streets": 3165
+    },
+    "2472": {
+      "layer": "national",
+      "buildings": 21548,
+      "streets": 7005
+    },
+    "2473": {
+      "layer": "national",
+      "buildings": 39721,
+      "streets": 13752
+    },
+    "2474": {
+      "layer": "national",
+      "buildings": 8542,
+      "streets": 2853
+    },
+    "2475": {
+      "layer": "national",
+      "buildings": 26845,
+      "streets": 10062
+    },
+    "2476": {
+      "layer": "national",
+      "buildings": 5017,
+      "streets": 1985
+    },
+    "2477": {
+      "layer": "national",
+      "buildings": 17874,
+      "streets": 7147
+    },
+    "2478": {
+      "layer": "national",
+      "buildings": 20574,
+      "streets": 8103
+    },
+    "2479": {
+      "layer": "national",
+      "buildings": 14693,
+      "streets": 6286
+    },
+    "2601": {
+      "layer": "national",
+      "buildings": 58093,
+      "streets": 14292
+    },
+    "2602": {
+      "layer": "national",
+      "buildings": 65524,
+      "streets": 20885
+    },
+    "2603": {
+      "layer": "national",
+      "buildings": 29598,
+      "streets": 6033
+    },
+    "2604": {
+      "layer": "national",
+      "buildings": 162378,
+      "streets": 63298
+    },
+    "2605": {
+      "layer": "national",
+      "buildings": 54738,
+      "streets": 23671
+    },
+    "2606": {
+      "layer": "national",
+      "buildings": 47379,
+      "streets": 11476
+    },
+    "2607": {
+      "layer": "national",
+      "buildings": 47019,
+      "streets": 14066
+    },
+    "2608": {
+      "layer": "national",
+      "buildings": 31051,
+      "streets": 10002
+    },
+    "2609": {
+      "layer": "national",
+      "buildings": 52548,
+      "streets": 12296
+    },
+    "2610": {
+      "layer": "national",
+      "buildings": 32187,
+      "streets": 10821
+    },
+    "2611": {
+      "layer": "national",
+      "buildings": 45208,
+      "streets": 13324
+    },
+    "2612": {
+      "layer": "national",
+      "buildings": 56455,
+      "streets": 16582
+    },
+    "2613": {
+      "layer": "national",
+      "buildings": 40283,
+      "streets": 17445
+    },
+    "2661": {
+      "layer": "national",
+      "buildings": 31679,
+      "streets": 12497
+    },
+    "2801": {
+      "layer": "national",
+      "buildings": 24584,
+      "streets": 10896
+    },
+    "2802": {
+      "layer": "national",
+      "buildings": 17560,
+      "streets": 9536
+    },
+    "2803": {
+      "layer": "national",
+      "buildings": 29665,
+      "streets": 14860
+    },
+    "2804": {
+      "layer": "national",
+      "buildings": 28900,
+      "streets": 12693
+    },
+    "2805": {
+      "layer": "national",
+      "buildings": 27799,
+      "streets": 13801
+    },
+    "2806": {
+      "layer": "national",
+      "buildings": 25418,
+      "streets": 10812
+    },
+    "2807": {
+      "layer": "national",
+      "buildings": 40685,
+      "streets": 18136
+    },
+    "2808": {
+      "layer": "national",
+      "buildings": 19158,
+      "streets": 9087
+    },
+    "2809": {
+      "layer": "national",
+      "buildings": 17051,
+      "streets": 11862
+    },
+    "2810": {
+      "layer": "national",
+      "buildings": 24634,
+      "streets": 12373
+    },
+    "2811": {
+      "layer": "national",
+      "buildings": 15839,
+      "streets": 10801
+    },
+    "2812": {
+      "layer": "national",
+      "buildings": 26857,
+      "streets": 11026
+    },
+    "2813": {
+      "layer": "national",
+      "buildings": 18084,
+      "streets": 6554
+    },
+    "2814": {
+      "layer": "national",
+      "buildings": 65182,
+      "streets": 49184
+    },
+    "2815": {
+      "layer": "national",
+      "buildings": 44370,
+      "streets": 29775
+    },
+    "2816": {
+      "layer": "national",
+      "buildings": 26515,
+      "streets": 20276
+    },
+    "2817": {
+      "layer": "national",
+      "buildings": 38820,
+      "streets": 30906
+    },
+    "2818": {
+      "layer": "national",
+      "buildings": 11004,
+      "streets": 6672
+    },
+    "2819": {
+      "layer": "national",
+      "buildings": 12716,
+      "streets": 6053
+    },
+    "2861": {
+      "layer": "national",
+      "buildings": 12733,
+      "streets": 5931
+    },
+    "2862": {
+      "layer": "national",
+      "buildings": 16536,
+      "streets": 8931
+    },
+    "3001": {
+      "layer": "national",
+      "buildings": 22210,
+      "streets": 8733
+    },
+    "3002": {
+      "layer": "national",
+      "buildings": 51140,
+      "streets": 25391
+    },
+    "3003": {
+      "layer": "national",
+      "buildings": 60729,
+      "streets": 19125
+    },
+    "3004": {
+      "layer": "national",
+      "buildings": 40618,
+      "streets": 13030
+    },
+    "3005": {
+      "layer": "national",
+      "buildings": 34648,
+      "streets": 10073
+    },
+    "3006": {
+      "layer": "national",
+      "buildings": 37366,
+      "streets": 10575
+    },
+    "3007": {
+      "layer": "national",
+      "buildings": 63970,
+      "streets": 19857
+    },
+    "3008": {
+      "layer": "national",
+      "buildings": 36573,
+      "streets": 11433
+    },
+    "3009": {
+      "layer": "national",
+      "buildings": 51535,
+      "streets": 13637
+    },
+    "3010": {
+      "layer": "national",
+      "buildings": 90789,
+      "streets": 28974
+    },
+    "3011": {
+      "layer": "national",
+      "buildings": 39935,
+      "streets": 12259
+    },
+    "3012": {
+      "layer": "national",
+      "buildings": 41861,
+      "streets": 10834
+    },
+    "3013": {
+      "layer": "national",
+      "buildings": 40204,
+      "streets": 15576
+    },
+    "3014": {
+      "layer": "national",
+      "buildings": 20504,
+      "streets": 11854
+    },
+    "3015": {
+      "layer": "national",
+      "buildings": 46112,
+      "streets": 17983
+    },
+    "3016": {
+      "layer": "national",
+      "buildings": 26320,
+      "streets": 10813
+    },
+    "3017": {
+      "layer": "national",
+      "buildings": 84436,
+      "streets": 22295
+    },
+    "3018": {
+      "layer": "national",
+      "buildings": 38484,
+      "streets": 19144
+    },
+    "3019": {
+      "layer": "national",
+      "buildings": 44448,
+      "streets": 20784
+    },
+    "3020": {
+      "layer": "national",
+      "buildings": 37314,
+      "streets": 10167
+    },
+    "3021": {
+      "layer": "national",
+      "buildings": 191929,
+      "streets": 55073
+    },
+    "3022": {
+      "layer": "national",
+      "buildings": 34373,
+      "streets": 8742
+    },
+    "3023": {
+      "layer": "national",
+      "buildings": 47244,
+      "streets": 12918
+    },
+    "3024": {
+      "layer": "national",
+      "buildings": 48623,
+      "streets": 17007
+    },
+    "3025": {
+      "layer": "national",
+      "buildings": 32705,
+      "streets": 10848
+    },
+    "3026": {
+      "layer": "national",
+      "buildings": 25374,
+      "streets": 10679
+    },
+    "3027": {
+      "layer": "national",
+      "buildings": 49487,
+      "streets": 18275
+    },
+    "3028": {
+      "layer": "national",
+      "buildings": 36267,
+      "streets": 13601
+    },
+    "3029": {
+      "layer": "national",
+      "buildings": 41126,
+      "streets": 13245
+    },
+    "3030": {
+      "layer": "national",
+      "buildings": 39988,
+      "streets": 10634
+    },
+    "3031": {
+      "layer": "national",
+      "buildings": 33302,
+      "streets": 19358
+    },
+    "3061": {
+      "layer": "national",
+      "buildings": 19849,
+      "streets": 5665
+    },
+    "3062": {
+      "layer": "national",
+      "buildings": 13414,
+      "streets": 5498
+    },
+    "3063": {
+      "layer": "national",
+      "buildings": 14690,
+      "streets": 3976
+    },
+    "3064": {
+      "layer": "base"
+    },
+    "3201": {
+      "layer": "national",
+      "buildings": 14417,
+      "streets": 11121
+    },
+    "3202": {
+      "layer": "national",
+      "buildings": 19981,
+      "streets": 12672
+    },
+    "3203": {
+      "layer": "national",
+      "buildings": 25505,
+      "streets": 14387
+    },
+    "3204": {
+      "layer": "national",
+      "buildings": 32809,
+      "streets": 19896
+    },
+    "3205": {
+      "layer": "national",
+      "buildings": 30914,
+      "streets": 15295
+    },
+    "3206": {
+      "layer": "national",
+      "buildings": 31282,
+      "streets": 18358
+    },
+    "3207": {
+      "layer": "national",
+      "buildings": 24598,
+      "streets": 13770
+    },
+    "3208": {
+      "layer": "national",
+      "buildings": 29930,
+      "streets": 11839
+    },
+    "3209": {
+      "layer": "national",
+      "buildings": 34710,
+      "streets": 15086
+    },
+    "3210": {
+      "layer": "national",
+      "buildings": 23573,
+      "streets": 14077
+    },
+    "3211": {
+      "layer": "national",
+      "buildings": 23318,
+      "streets": 12270
+    },
+    "3212": {
+      "layer": "national",
+      "buildings": 15421,
+      "streets": 4888
+    },
+    "3213": {
+      "layer": "national",
+      "buildings": 33679,
+      "streets": 10132
+    },
+    "3214": {
+      "layer": "national",
+      "buildings": 40336,
+      "streets": 14946
+    },
+    "3215": {
+      "layer": "national",
+      "buildings": 23735,
+      "streets": 24667
+    },
+    "3216": {
+      "layer": "national",
+      "buildings": 16470,
+      "streets": 7860
+    },
+    "3217": {
+      "layer": "national",
+      "buildings": 22804,
+      "streets": 16643
+    },
+    "3218": {
+      "layer": "national",
+      "buildings": 16485,
+      "streets": 8515
+    },
+    "3261": {
+      "layer": "national",
+      "buildings": 15463,
+      "streets": 6429
+    },
+    "3262": {
+      "layer": "national",
+      "buildings": 49624,
+      "streets": 16988
+    },
+    "3263": {
+      "layer": "national",
+      "buildings": 6977,
+      "streets": 3190
+    }
+  },
+  "buildings": 16113383,
+  "streets": 6648345,
+  "coveredPopulation": 37242958,
+  "remainingBytes": 0,
+  "coveredCounties": 380,
+  "missingCounties": []
+}

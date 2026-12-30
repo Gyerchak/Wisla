@@ -6,7 +6,7 @@ on:
         description: Numeric release version
         type: string
         required: true
-        default: '0.3.0'
+        default: '0.4.0'
       stage:
         description: Upload verified packages to the existing draft
         type: boolean
@@ -132,9 +132,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          python3 packaging/release/verify.py "$VERSION" release
+          gh api "repos/$GITHUB_REPOSITORY/releases/$(gh release view "v$VERSION" --json databaseId --jq .databaseId)" > "$RUNNER_TEMP/attached.json"
+          python3 packaging/release/verify.py "$VERSION" release "$RUNNER_TEMP/attached.json"
           test "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true
           # Reuse the published, byte-identical Poland pack. Verify it before attaching.
           gh release download v0.2.0 --pattern Poland-2026.1.wmap --dir release
-          (cd release && sha256sum --check SHA256SUMS)
+          # The manifest validator checks the 17 packs already on the draft via GitHub digests.
+          (cd release && sha256sum --check --ignore-missing SHA256SUMS)
           gh release upload "v$VERSION" release/* --clobber

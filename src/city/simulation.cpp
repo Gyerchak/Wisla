@@ -105,7 +105,7 @@ bool CitySimulation::advance(const World &world, int localBudgetId) {
         return false;
     for (const auto &p : world.projects)
         if (p.kind == Road && p.payer == localBudgetId)
-            d.roads += length(p.line) * .001 * p.scale * (.65 + .35 * p.service);
+            d.roads += geo::length(p.line) * .001 * p.scale * (.65 + .35 * p.service);
     if (area != b.code) {
         reset();
         area = b.code;

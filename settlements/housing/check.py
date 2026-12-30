@@ -38,4 +38,6 @@ for code, rows in stock.items():
 assert pilot_count == sum(row['residential'] for row in pilot.values())
 assert abs(pilot_area - sum(row['resArea'] for row in pilot.values())) < 8
 assert sum(row[2] for code in stock if code.startswith('1814') for row in stock[code]) == 22140
+assert set(stock) == set(towns)
+assert (total[0],total[3]) == (7946807,37242958)
 print("total", *total)

@@ -1,8 +1,14 @@
+#include "architecture/buildings.hpp"
+#include "engineering.hpp"
 #include "game.hpp"
+#include "streets/streets.hpp"
 #include <random>
 using namespace paint;
-CellStore::CellStore(QString path) : source("settlements/" + path + ".ndjson") {
-    QFile f("settlements/" + path + ".tsv");
+CellStore::CellStore(QString path) {
+    if (!path.contains('/'))
+        path = "settlements/" + path;
+    source.setFileName(path + ".ndjson");
+    QFile f(path + ".tsv");
     if (!f.open(QIODevice::ReadOnly) || !source.open(QIODevice::ReadOnly))
         throw std::runtime_error(("Missing indexed layer " + path).toStdString());
     while (!f.atEnd()) {
@@ -63,71 +69,8 @@ void disc(QPainter &p, P at, double radius, Color fill, Color edge = Qt::transpa
     p.setBrush(fill);
     p.drawEllipse(at, radius, radius);
 }
-Color material(int style) {
-    static const Color tones[] = {"#ddbe94", "#ebe7d6", "#b2b1ab", "#caba9e", "#86b6c1", "#e4d9ca"};
-    return tones[clamp(style, 0, 5)];
-}
-void structure(QPainter &p, const Line &foot, const vector<Line> &holes, int levels, int style, double lift,
-               double scale, bool lite) {
-    if (foot.size() < 3)
-        return;
-    const P top(0, -lift);
-    Color base = material(style);
-    if (lift > 1.3) {
-        // Parallel projection, vertical walls drawn before roof caps.
-        for (int i = 1; i < foot.size(); i++) {
-            P a = foot[i - 1], b = foot[i];
-            double len = dist(a, b);
-            if (len < .6)
-                continue;
-            double light = (b.x() - a.x()) * (b.y() - a.y()) / std::max(1., len * len);
-            Color wall = base.darker(int(132 + light * 50));
-            p.setBrush(wall);
-            p.setPen(QPen(wall, .5));
-            p.drawPolygon(Line{a, b, b + top, a + top});
-            if (lite || scale > 1.1 || len < 5 || lift < 4)
-                continue;
-            int windows = clamp(int(len * scale / 3.3), 1, 45);
-            P dir = (b - a) / windows;
-            p.setPen(QPen(style == 4 ? Color(38, 77, 93, 170) : Color(40, 56, 61, 150),
-                          std::max(.65, lift / levels * .41)));
-            for (int j = 0; j < std::min(levels, 60); j++) {
-                P row = a + top * ((j + .57) / levels);
-                if (style == 4 || style == 2)
-                    p.drawLine(row, row + b - a);
-                else
-                    for (int k = 0; k < windows; k++)
-                        p.drawLine(row + dir * (k + .19), row + dir * (k + .64));
-            }
-        }
-    }
-    QPainterPath roof;
-    roof.addPolygon(foot.translated(top));
-    for (auto &hole : holes)
-        roof.addPolygon(hole.translated(top));
-    Color cap = style == 0 ? Color("#b86a4a") : style == 4 ? Color("#81a4ac") : base.darker(106);
-    p.setPen(QPen(Color(53, 61, 60, 130), .65));
-    p.setBrush(cap);
-    p.drawPath(roof);
-    if (!lite && scale < 1.6) {
-        p.setPen(QPen(cap.lighter(123), .75));
-        p.drawPolyline(foot.translated(top));
-        auto r = roof.boundingRect();
-        if (r.width() > 12 && r.height() > 10) {
-            p.save();
-            p.setClipPath(roof);
-            if (style == 0) {
-                p.setPen(QPen(cap.darker(139), 1.2));
-                p.drawLine(r.left(), r.center().y(), r.right(), r.center().y());
-                p.fillRect(R(r.topLeft(), r.bottomRight() - P(0, r.height() / 2)), Color(255, 230, 191, 42));
-            } else {
-                p.setBrush(cap.darker(119));
-                p.setPen(QPen(cap.lighter(125), 1));
-                p.drawRect(R(r.center() - P(2, 2) / scale, QSizeF(5 / scale, 3 / scale)));
-            }
-            p.restore();
-        }
-    }
+quint32 stableSeed(P point) {
+    return quint32(qRound(point.x())) * 2654435761u ^ quint32(qRound(point.y())) * 2246822519u;
 }
 } // namespace
 void Game::drawMap(QPainter &p) {
@@ -139,12 +82,24 @@ void Game::drawMap(QPainter &p) {
     visibleCount = 0;
     double density = low ? .63 : 1.;
     auto terrainImage = terrain.render(QSize(std::ceil(W * density), std::ceil(H * density)), world({0, 0}),
-                                       mpp / density, tilt(), layer, w.settled);
+                                       mpp / density, tilt(), layer, w.settled, w.continental, eastScale());
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(R(0, 0, terrainImage.width() / density, terrainImage.height() / density), terrainImage);
     P off = screen({0, 0});
-    QTransform trans(1 / mpp, 0, 0, -tilt() / mpp, off.x(), off.y());
-    if (mpp > 6) {
+    QTransform trans(eastScale() / mpp, 0, 0, -tilt() / mpp, off.x(), off.y());
+    if (liveCity.enabled()) {
+        if (w.continental && w.settled && mpp < 4 && !terrain.inside(centre) && w.playable(centre)) {
+            auto view = bounds();
+            liveCity.view(R(geo::degrees(view.topLeft()), geo::degrees(view.bottomRight())).normalized(),
+                          mpp);
+        } else
+            liveCity.view({}, 0);
+    }
+    if (showWater && mpp >= 95)
+        drawWater(p, trans);
+    if (w.continental)
+        drawBorders(p, trans);
+    else if (mpp > 6) {
         auto border = trans.map(mpp > 185 ? terrain.outline : terrain.border);
         QPainterPath mask;
         mask.addRect(area);
@@ -254,7 +209,7 @@ void Game::drawMap(QPainter &p) {
                     box(p, {at.x() - 1.1 / mpp, at.y() + y, 2.2 / mpp, y * .65}, Color("#d5c9b0"), 0);
                     p.setPen(Qt::NoPen);
                     p.setBrush(Color(12, 33, 38, 78));
-                    p.drawPolygon(base.translated(.7 * lift, .3 * lift));
+                    architecture::shadow(p, base, {}, lift, low);
                     if (r.kind == Housing) {
                         P tree = at + P(-x * 1.21, y * 1.09);
                         disc(p, tree + P(1.7, 1.3) / mpp, 2.6 / mpp, Color(17, 54, 31, 104));
@@ -262,7 +217,8 @@ void Game::drawMap(QPainter &p) {
                         disc(p, tree - P(.55, .53) / mpp, 1.7 / mpp, Color("#66965c"));
                     }
                 }
-                structure(p, base, {}, levels, r.style, lift, mpp, low);
+                architecture::structure(p, base, {}, levels, r.style, lift, mpp, low,
+                                        stableSeed(r.line.first()));
                 if (r.kind >= Power && r.kind <= Station) {
                     auto badge = at - P(0, lift);
                     disc(p, badge, 10, ink, mint);
@@ -286,22 +242,79 @@ void Game::drawMap(QPainter &p) {
         }
     }
 }
-void Game::drawStructures(QPainter &p) {
-    auto boxWorld = bounds().adjusted(-150, -250, 150, 150);
-    const bool showCity = w.settled && !setup;
-    auto roads = showCity && mpp < 7 ? streets.nearby(boxWorld) : vector<const Feature *>{};
+std::pair<vector<const Feature *>, vector<const Feature *>> Game::loadGeometry(R boxWorld,
+                                                                               double resolution) {
+    const bool showCity = w.settled;
+    if (showCity && resolution < 7)
+        loadVisible(boxWorld);
+    auto roads = showCity && resolution < 7 ? streets.nearby(boxWorld) : vector<const Feature *>{};
     auto blocks =
-        showCity && mpp < (low ? 2.3 : 4.7) ? buildings.nearby(boxWorld) : vector<const Feature *>{};
+        showCity && resolution < (low ? 2.3 : 4.7) ? buildings.nearby(boxWorld) : vector<const Feature *>{};
     auto append = [&](auto &list, auto &stores) {
         for (auto &[key, store] : stores) {
             auto features = store->nearby(boxWorld);
             list.insert(list.end(), features.begin(), features.end());
         }
     };
-    if (showCity && mpp < 7)
+    if (showCity && resolution < 7)
         append(roads, extraStreets);
-    if (showCity && mpp < (low ? 2.3 : 4.7))
+    if (showCity && resolution < (low ? 2.3 : 4.7))
         append(blocks, extraBuildings);
+    if (showCity && resolution < 7 &&
+        (!terrain.inside(boxWorld.center()) || (!blocks.size() && !roads.size()))) {
+        auto window =
+            QRectF(geo::degrees(boxWorld.topLeft()), geo::degrees(boxWorld.bottomRight())).normalized();
+        auto import = [&](bool buildings, auto &destination, auto &storage) {
+            auto raw = liveCity.query(window, buildings, neighbourhood);
+            storage.clear();
+            storage.reserve(raw.size());
+            for (auto &f : raw) {
+                Feature feature;
+                feature.osm = f.use;
+                feature.name = f.name;
+                feature.floors = f.floors;
+                feature.width = f.width;
+                if (f.use == "office" || f.use == "commercial")
+                    feature.use = 105;
+                else if (f.use == "industrial" || f.use == "warehouse")
+                    feature.use = 101;
+                else if (f.use == "retail")
+                    feature.use = 103;
+                else if (f.use == "residential" || f.use == "apartments" || f.use == "house" ||
+                         f.use == "detached")
+                    feature.use = 110;
+                if (!buildings && feature.width == 0 &&
+                    (f.use == "footway" || f.use == "path" || f.use == "pedestrian" || f.use == "cycleway"))
+                    feature.width = 2;
+                for (auto ll : f.points) {
+                    if (ll.x() < -33)
+                        ll.rx() += 360;
+                    feature.foot << geo::project(ll);
+                }
+                for (auto &hole : f.holes) {
+                    Line ring;
+                    for (auto ll : hole) {
+                        if (ll.x() < -33)
+                            ll.rx() += 360;
+                        ring << geo::project(ll);
+                    }
+                    feature.holes.push_back(std::move(ring));
+                }
+                feature.bounds = feature.foot.boundingRect();
+                storage.push_back(std::move(feature));
+            }
+            for (auto &f : storage)
+                destination.push_back(&f);
+        };
+        import(false, roads, streetCells);
+        if (resolution < (low ? 2.3 : 4.7))
+            import(true, blocks, buildingCells);
+    }
+    return {std::move(roads), std::move(blocks)};
+}
+void Game::drawStructures(QPainter &p) {
+    auto boxWorld = bounds().adjusted(-150, -250, 150, 150);
+    auto [roads, blocks] = loadGeometry(boxWorld, setup && !w.continental ? 100. : mpp);
     visibleCount = int(blocks.size());
     auto line = [&](const Line &l) {
         Line r;
@@ -316,7 +329,7 @@ void Game::drawStructures(QPainter &p) {
             for (int j = int(boxWorld.top() / step); j * step < boxWorld.bottom(); j++) {
                 auto hash = unsigned(i) * 31337u ^ unsigned(j) * 151763u;
                 hash *= 1664525u;
-                P pt(i * step + hash % step, j * step + (hash >> 8) % step);
+                P pt(i * step + int(hash % step), j * step + int((hash >> 8) % step));
                 if (terrain.land(pt).tree < .5)
                     continue;
                 auto at = screen(pt);
@@ -326,9 +339,10 @@ void Game::drawStructures(QPainter &p) {
                 disc(p, at - P(s * .26, s * .24), s * .65, Color(156, 184, 99, 68));
             }
     }
+    std::vector<streets::Segment> streetSurfaces;
     for (int pass = 0; pass < 2; pass++)
         for (auto r : roads) {
-            double width = clamp(r->width > 1 ? r->width : 6., 3., 25.) / mpp;
+            double width = clamp(r->width > 1 ? r->width : 6., 1.5, 25.) / mpp;
             auto l = line(r->foot);
             if (!pass) {
                 stroke(p, l, Color("#c9c7b5"), width + std::max(.75, 2 / mpp));
@@ -337,10 +351,16 @@ void Game::drawStructures(QPainter &p) {
             stroke(p, l, Color("#747b78"), std::max(1., width));
             if (width >= 6)
                 stroke(p, l, Color(235, 232, 205, 158), .65, Qt::DashLine);
+            if (mpp < 1.7 && !low) {
+                auto kind = r->osm == "motorway" ? 2 : width * mpp < 3 ? 3 : width * mpp >= 11 ? 1 : 0;
+                streetSurfaces.push_back({l, width * mpp, showNames ? r->name : QString(), kind});
+            }
             double len = length(l);
-            if (len > 5)
+            if (len > 5 && r->width != 2)
                 paths.push_back({l, len, Road, .28});
         }
+    if (!streetSurfaces.empty())
+        streets::detail(p, streetSurfaces, mpp, low, w.towns[selected].nation);
     std::sort(blocks.begin(), blocks.end(),
               [](auto a, auto b) { return a->bounds.center().y() > b->bounds.center().y(); });
     for (int pass = 0; pass < 2; pass++)
@@ -348,17 +368,15 @@ void Game::drawStructures(QPainter &p) {
             auto l = line(b->foot);
             int levels = b->levels();
             double lift = levels * 3.15 * (1 - tilt()) * 1.6 / mpp;
-            if (!pass) {
-                p.setPen(Qt::NoPen);
-                p.setBrush(Color(12, 33, 38, 72));
-                p.drawPolygon(l.translated(lift * .66, lift * .29));
-                continue;
-            }
-            int st = b->style();
             vector<Line> holes;
             for (auto &hole : b->holes)
                 holes.push_back(line(hole));
-            structure(p, l, holes, levels, st, lift, mpp, low || mpp > 1.6);
+            if (!pass) {
+                architecture::shadow(p, l, holes, lift, low || mpp > 1.6);
+                continue;
+            }
+            architecture::structure(p, l, holes, levels, b->style(), lift, mpp, low || mpp > 1.6,
+                                    stableSeed(b->bounds.center()));
             lots.emplace_back(l.translated(0, -lift), b);
         }
     if (mpp < 1.6 && showNames) {
@@ -398,7 +416,7 @@ void Game::createTraffic() {
         // Keep local time in metres, independent of the camera's oblique projection.
         path.length = 0;
         for (int i = 1; i < path.line.size(); i++)
-            path.length += dist(world(path.line[i]), world(path.line[i - 1]));
+            path.length += geo::distance(world(path.line[i]), world(path.line[i - 1]));
         unsigned seed = (id + 1) * 2654435761u;
         int count = std::min(24, int(path.length / 73 * path.factor * density + double(seed % 100) / 100));
         if (path.kind == Rail || path.kind == Ship)
@@ -466,7 +484,7 @@ void Game::drawTraffic(QPainter &p) {
         double d = agent.reverse ? path.length - agent.travelled : agent.travelled;
         for (int i = 1; i < path.line.size(); i++) {
             QLineF seg(path.line[i - 1], path.line[i]);
-            double len = dist(world(seg.p1()), world(seg.p2()));
+            double len = geo::distance(world(seg.p1()), world(seg.p2()));
             if (len < .01)
                 continue;
             if (d > len) {
@@ -474,7 +492,7 @@ void Game::drawTraffic(QPainter &p) {
                 continue;
             }
             auto pos = seg.pointAt(d / len);
-            if (dist(world(pos), hub) > 6000 || !R(0, 0, W, H).contains(pos))
+            if (geo::distance(world(pos), hub) > 6000 || !R(0, 0, W, H).contains(pos))
                 break;
             vehicleCount++;
             p.save();
@@ -505,6 +523,7 @@ void Game::drawTraffic(QPainter &p) {
     }
 }
 void Game::drawLabels(QPainter &p) {
+    siteLabels.clear();
     labels.clear();
     if (!showNames || mpp < 7)
         return;
@@ -539,9 +558,14 @@ void Game::drawLabels(QPainter &p) {
         for (auto &player : room.players)
             playerMarker(player.town, player.name + "  /  " + w.towns[player.town].name,
                          player.code == room.me.code ? mint : gold);
-        for (int i = 3203; i < w.fixedTowns; i++)
-            if (!marked.contains(i))
-                playerMarker(i, w.towns[i].name + "  " + w.towns[i].code.left(2), rail);
+        if (!w.continental)
+            for (int i = 3203; i < w.fixedTowns; i++)
+                if (!marked.contains(i))
+                    playerMarker(i, w.towns[i].name + "  " + w.towns[i].code.left(2), rail);
+    }
+    if (w.continental) {
+        atlasLabels(p, used);
+        return;
     }
     double threshold = mpp > 650 ? 115000 : mpp > 380 ? 67000 : mpp > 170 ? 18000 : mpp > 65 ? 4500 : 0;
     for (int k = -1; k < int(w.towns.size()); k++) {
@@ -607,7 +631,8 @@ void Game::overlay(QPainter &p) {
         auto at = screen(snapped(world(pointer)));
         auto quote = [&](QString label, const Project &project, bool mixed = false) {
             auto &fund = w.budgets[w.payerFor(project)];
-            R r(clamp(at.x() + 15, 12., W - 302.), clamp(at.y() - 78, 75., H - 208.), 290, 58);
+            R r(clamp(at.x() + 15, 12., W - 302.), clamp(at.y() - 78, 75., H - (route(tool) ? 390. : 330.)),
+                290, 58);
             box(p, r, ink, 8);
             text(p, r.adjusted(8, 4, -8, -30), label, 13, mint, 650, Qt::AlignCenter);
             auto caption = mixed ? QString("Multiple local budgets")
@@ -641,6 +666,26 @@ void Game::overlay(QPainter &p) {
         }
         if (route(tool) && !draft.isEmpty()) {
             auto project = preview(true);
+            if (pattern && (pattern != engineering::Grid || project.line.size() == 3)) {
+                auto proposal = engineering::layout(w, project, pattern, spacing);
+                if (proposal.error.isEmpty()) {
+                    double cost = 0, metres = 0;
+                    for (auto &branch : proposal.lines) {
+                        Line shape;
+                        for (auto pt : branch)
+                            shape << screen(pt);
+                        stroke(p, shape, ink, 4);
+                        stroke(p, shape, mint, 2, Qt::DashLine);
+                        project.line = branch;
+                        cost += w.cost(project);
+                        metres += geo::length(branch);
+                    }
+                    quote(km(metres) + "   /   zł " + QString::number(cost, 'f', 1) + " m", project);
+                    for (P pt : draft)
+                        disc(p, screen(pt), 5, white, ink, 2);
+                    return;
+                }
+            }
             Line line;
             for (P a : project.line)
                 line << screen(a);
@@ -648,7 +693,8 @@ void Game::overlay(QPainter &p) {
             stroke(p, line, mint, 3, Qt::DashLine);
             for (P a : draft)
                 disc(p, screen(a), 5, white, ink, 2);
-            quote(km(length(project.line)) + "   /   zł " + QString::number(w.cost(project), 'f', 1) + " m",
+            quote(km(geo::length(project.line)) + "   /   zł " + QString::number(w.cost(project), 'f', 1) +
+                      " m",
                   project);
         }
         disc(p, at, 8, Color(9, 39, 41, 108), tool == Erase ? Color("#ff998c") : mint, 2);

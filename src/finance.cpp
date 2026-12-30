@@ -46,8 +46,31 @@ void World::initBudgets() {
         budgets.push_back({code, name, tier, parent, baseRate[tier]});
         return id;
     };
-    add("PL", shared ? "Shared network" : "Poland", State, -1);
+    districtByCode.clear();
+    capitals.clear();
+    if (continental)
+        add("NETWORK", "International works", State, -1);
+    int pl = add("PL",
+                 continental ? "Poland"
+                 : shared    ? "Shared network"
+                             : "Poland",
+                 State, continental ? 0 : -1);
     for (auto &t : towns) {
+        int district = int(&t - towns.data());
+        districtByCode[t.code] = district;
+        if (!capitals.contains(t.nation))
+            capitals[t.nation] = district;
+        if (continental && t.nation != "PL") {
+            const auto &hub = atlas->hubs[atlas->hubIndex.value(t.code)];
+            int state = add(hub.country, atlas->names.value(hub.country), State, 0);
+            int region = add(hub.region, hub.regionName, Region, state);
+            int county = add(hub.county, hub.countyName, County, region);
+            int local = add(hub.code, hub.name, Local, county);
+            t.gov = {state, region, county, local};
+            for (int id : t.gov)
+                budgets[id].residents += t.pop;
+            continue;
+        }
         if (foreign.contains(t.code)) {
             int region = add(t.code.left(2), t.province, Region, 0);
             int county = add("zone-" + t.code, t.name + " area", County, region);
@@ -61,31 +84,42 @@ void World::initBudgets() {
         auto it = districts.areas.constFind(key);
         if (it == districts.areas.cend())
             throw std::runtime_error(("Missing jurisdiction " + key).toStdString());
-        int region = add(key.left(2), t.province, Region, 0);
+        int region = add(key.left(2), t.province, Region, pl);
         int county = add(key.left(4), it->county, County, region);
         int local = add(key, it->name, Local, county);
-        t.gov = {0, region, county, local};
+        t.gov = {pl, region, county, local};
         for (int id : t.gov)
             budgets[id].residents += t.pop;
+    }
+    if (continental) {
+        for (const auto &t : towns) {
+            if (t.coreResidents > towns[capitals.value(t.nation)].coreResidents)
+                capitals[t.nation] = int(&t - towns.data());
+        }
     }
     // Initial capital is assigned once per government, never once per town marker.
     for (auto &b : budgets)
         b.cash = std::array{shared ? 25000. : 5000., 1800., 180., 110.}[b.tier] +
-                 b.residents * std::array{0., .00065, .00018, .00012}[b.tier];
+                 b.residents * std::array{continental ? .0002 : 0., .00065, .00018, .00012}[b.tier];
+    if (continental)
+        budgets[0].cash = 350000;
 }
 Jurisdiction World::jurisdiction(QString code) const {
+    if (continental && districtByCode.contains(code))
+        return towns[districtByCode.value(code)].gov;
     if (foreign.contains(code))
         return {0, budgetIndex.value(code.left(2)), budgetIndex.value("zone-" + code),
                 budgetIndex.value(code)};
     auto id = [&](int digits) { return budgetIndex.value(code.left(digits), -1); };
-    return {0, id(2), id(4), id(6)};
+    return {budgetIndex.value("PL"), id(2), id(4), id(6)};
 }
 Jurisdiction World::location(P p) const {
     auto code = municipalCode(p);
     if (!code.isEmpty())
         return jurisdiction(code);
     // Small gaps from boundary simplification, or a pointer outside the country.
-    return towns[nearest(p)].gov;
+    int nearestId = nearest(p);
+    return nearestId >= 0 ? towns[nearestId].gov : Jurisdiction{};
 }
 int World::ownerAt(P p) {
     const auto gov = location(p);
@@ -93,7 +127,7 @@ int World::ownerAt(P p) {
     int owner = -1;
     for (int i = 0; i < int(towns.size()); ++i)
         if (towns[i].gov == gov) {
-            auto d = dist(towns[i].pos, p);
+            auto d = geo::distance(towns[i].pos, p);
             if (d < best) {
                 best = d;
                 owner = i;
@@ -102,11 +136,17 @@ int World::ownerAt(P p) {
     return owner < 0 ? found(p) : owner;
 }
 int World::payerFor(const Project &p) const {
-    if (p.original || p.line.isEmpty() || (p.kind == Road && p.scale == 3))
+    if (p.line.isEmpty())
+        return 0;
+    if (p.original)
+        return budgetIndex.value("PL");
+    if (p.kind == Road && p.scale == 3 && !continental)
         return 0;
     if (international(p))
         return 0;
     auto first = location(p.line.first());
+    if (continental && p.kind == Road && p.scale == 3)
+        return first[State];
     if (shared && !route(p.kind))
         return first[Local];
     if (!route(p.kind)) {
@@ -119,9 +159,11 @@ int World::payerFor(const Project &p) const {
     // Find the narrowest jurisdiction containing the entire alignment, even for
     // routes that leave a territory and return to it at the far end.
     int level = p.kind == Road ? Local : Region;
+    if (continental && geo::length(p.line) > 600000)
+        return first[State];
     for (int i = 1; i < p.line.size() && level > State; ++i) {
         P a = p.line[i - 1], b = p.line[i];
-        int n = std::max(1, int(std::ceil(dist(a, b) / 500.)));
+        int n = std::max(1, int(std::ceil(geo::distance(a, b) / (continental ? 2000. : 500.))));
         for (int j = 1; j <= n && level > State; ++j) {
             auto next = location(a + (b - a) * j / n);
             while (level > State && first[level] != next[level])
@@ -146,8 +188,10 @@ void accountForTown(Budget &budget, const Town &town) {
     budget.services += std::max(town.base, town.pop) * .000024 * share * effort;
 }
 double upkeep(const Project &p) {
-    double cost = p.original ? length(p.line) * .000012 : p.cost * .002;
-    return cost * (route(p.kind) ? std::array{.65, 1., 1.85}[p.service] : 1.);
+    double cost = p.original ? geo::length(p.line) * .000012 : p.cost * .002;
+    if (p.original && p.utilities)
+        cost += utilityInstall(p.utilities, geo::length(p.line)) * .002;
+    return cost * (route(p.kind) ? std::array{.65, 1., 1.85}[p.service] * (.4 + .6 * p.intensity()) : 1.);
 }
 void nationalPolicy(Budget &b, int plan, bool settled) {
     if (!settled)
@@ -162,10 +206,15 @@ double World::forecast(int id) const {
         if (t.gov[summary.tier] == id)
             accountForTown(summary, t);
     for (const auto &p : projects)
-        if (p.payer == id)
+        if (p.payer == id) {
             summary.maintenance += upkeep(p);
-    if (id == 0)
-        nationalPolicy(summary, plan, settled);
+            summary.revenue += p.income;
+        }
+    if (summary.tier == State && (!continental || id != 0))
+        nationalPolicy(summary, allocation(summary.code), settled);
+    if (continental && id == 0)
+        summary.revenue += cargo * .0005;
+    summary.revenue += supply.dividend(*this, id);
     return summary.operating();
 }
 void World::collect(const Town &t) {
@@ -173,9 +222,17 @@ void World::collect(const Town &t) {
         accountForTown(budgets[id], t);
 }
 void World::settleBudgets() {
-    for (const auto &p : projects)
+    for (const auto &p : projects) {
         budgets[p.payer].maintenance += upkeep(p);
-    nationalPolicy(budgets[0], plan, settled);
+        budgets[p.payer].revenue += p.income;
+    }
+    for (auto &account : budgets)
+        if (account.tier == State && (!continental || account.code != "NETWORK"))
+            nationalPolicy(account, allocation(account.code), settled);
+    if (continental)
+        budgets[0].revenue += cargo * .0005;
+    for (int id = 0; id < int(budgets.size()); ++id)
+        budgets[id].revenue += supply.dividend(*this, id);
     for (auto &b : budgets) {
         b.cash += b.operating();
         b.lastCapital = std::exchange(b.capital, 0.);
@@ -272,18 +329,45 @@ void World::restoreFinances(const QJsonObject &data) {
 }
 
 QString World::municipalCode(P p) const {
+    if (continental) {
+        auto code = districts.codeAt(p);
+        if (!code.isEmpty())
+            return code;
+        int idx = atlas->hubAt(p);
+        return idx < 0 ? QString() : atlas->hubs[idx].code;
+    }
     for (auto it = foreign.cbegin(); it != foreign.cend(); ++it)
         if (it->bounds.contains(p) && it->boundary.contains(p))
             return it.key();
     return districts.codeAt(p);
 }
 bool World::playable(P p) const {
+    if (continental)
+        return geo::within(p) && (!countryCode(p).isEmpty());
     return map.inside(p) || (shared && foreign.contains(municipalCode(p)));
 }
 bool World::dryLand(P p) const {
-    return playable(p) && map.land(p).water < .5;
+    if (!playable(p))
+        return false;
+    if (map.land(p).water < .5)
+        return true;
+    // Tiny coastal sites can be smaller than a continental raster pixel.
+    return continental && !geo::polishGrid(p) && nearest(p, 250) >= 0;
 }
 bool World::international(const Project &project) const {
+    if (continental && route(project.kind) && project.line.size() >= 2) {
+        auto origin = countryCode(project.line.first());
+        for (int i = 1; i < project.line.size(); ++i) {
+            auto a = project.line[i - 1], b = project.line[i];
+            int steps = std::max(1, int(std::ceil(geo::distance(a, b) / 15000.)));
+            for (int j = 1; j <= steps; ++j) {
+                auto country = countryCode(a + (b - a) * j / steps);
+                if (!country.isEmpty() && origin != country)
+                    return true;
+            }
+        }
+        return false;
+    }
     if (!shared || !route(project.kind) || project.line.size() < 2)
         return false;
     auto a = municipalCode(project.line.first()), b = municipalCode(project.line.last());
@@ -294,4 +378,36 @@ int World::districtFor(int localId) const {
         if (towns[i].gov[Local] == localId)
             return i;
     return -1;
+}
+
+QString World::countryName(QString code) const {
+    if (code == "PL")
+        return "Poland";
+    return continental ? atlas->names.value(code, code) : code;
+}
+QString World::countryCode(P p) const {
+    if (map.inside(p))
+        return "PL";
+    if (!continental)
+        return municipalCode(p).left(2);
+    int n = atlas->countryAt(p);
+    if (n < 0)
+        return {};
+    return atlas->nations[n].code == "PL" ? QString() : atlas->nations[n].code;
+}
+int World::nearCity(P p) const {
+    auto code = municipalCode(p);
+    if (districtByCode.contains(code))
+        return districtByCode.value(code);
+    int id = budgetIndex.value(code, -1), best = -1;
+    double limit = 1e15;
+    for (int i = 0; i < int(towns.size()); ++i)
+        if (towns[i].gov[Local] == id) {
+            double d = geo::distance(towns[i].pos, p);
+            if (d < limit) {
+                limit = d;
+                best = i;
+            }
+        }
+    return best >= 0 ? best : nearest(p);
 }

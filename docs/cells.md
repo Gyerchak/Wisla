@@ -1,4 +1,4 @@
-# Poland implementation cells
+# Implementation and verification
 
 | Cell | Working result | Verification |
 |---|---|---|
@@ -13,11 +13,13 @@
 | 09 · Expansion | Optional county ZIP validation, 1 km indexes and atomic publication | Przeworsk import and importer unit tests |
 | 10 · Persistence | Atomic saves, prior-game archives, offscreen smoke test | State equality for populated and empty games |
 | 11 · Government | TERYT-based treasuries, public services, grants, fiscal forecast and automatic project funding | `tests/finance.cpp`, `government/verify.py`, [budget guide](government.md) |
+| 12 · Atlas | 76 territory groups, 4,719 additional centres, locality search and map saves | `atlas/verify.py`, `tests/atlas.cpp` |
+| 13 · Local inventory | Indexed Polish street and building data in all counties, calibrated residential summaries | `national/coverage.py --verify`, `settlements/housing/check.py` |
+| 14 · Freight | Production, depots, service orders, market surplus and construction stocks | `src/supply/test.cpp`, [monthly quantities](../src/supply/README.md) |
+| 15 · Engineering | Parallel alignments, grade surveys, street grids, operations and utility links | `tests/construction.cpp` |
+| 16 · International play | Independent municipalities, national policy, shared investment and transport | `tests/multiplayer.cpp` |
+| 17 · Local maps | Neighbourhood import, visible vector tiles and 3D snapshots | CTest neighbourhood, vectorcity, flyover, streets and interaction |
 
-## Remaining work in dependency order
+## Limits
 
-1. **Network engineering.** Explicit junctions and interchange ramps, route grades from terrain, stations with catchments and schedules, bridge clearance and shipping fairways. Validate connectivity against crossing and grade-separation fixtures.
-2. **Housing and production.** Connect parcel development, employment, energy and supply orders to real district inventories. Calibrate prices, quantities and migration against withheld historical periods. Missing dwelling or occupancy records must remain marked unknown.
-3. **Water and land.** Build a drainage graph from a corrected ground model. Add reservoirs, treatment outfalls, pumping head, seasonal weather, soil suitability and licensed mineral layers. Test mass balance before expanding the map.
-4. **Visual engine.** Replace the oblique renderer with a streamed GPU terrain mesh, instanced architecture, proper intersections, shadows and material variation. Profile frame times during camera movement and construction on multiple GPUs.
-5. **Regional expansion.** Standardize country-specific statistical IDs, tile projections, border crossings and external trading partners. Validate a second country before enabling a custom international rectangle or a European economy.
+Local utility flows use service capacities. Bridges and shipping need further engineering checks for grade, clearance and navigability. Preinstalled building coverage outside Poland is limited to the published cells. Statistical calibration outside Poland, complete historical architecture, a continuous GPU-rendered street scene, and detailed vehicle and traffic rule editors remain open.

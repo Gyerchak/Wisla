@@ -14,9 +14,9 @@ The populated game starts from Statistics Poland's 2025 Local Data Bank counts f
 
 The country starts with **16,162,234 dwellings in 7,102,211 residential buildings** across 3,203 simulation districts. The importer excludes duplicate parent rows and Warsaw subdivisions. It matches 3,191 records directly to the June 2026 population map. Six municipalities changed classification between snapshots. Janów Podlaski, Stanisławów, Małkinia Górna, Staroźreby, Branice and Janów each supply two estimated records split by population, preserving the original totals.
 
-The [local BDOT10k data](../settlements/README.md) contains 457,556 residential footprints in 11 counties covering 22 simulation districts. Their footprint areas exclude holes. Storey counts and procedural styles give a mix of dwelling sizes and a mean height. A missing height falls back to two floors. The game scales this mix to the district's official totals. Simplified borders required twelve nearest-boundary assignments and moved one footprint between Gdańsk and Gdynia. Within three mixed municipalities, the importer assigns the nearest buildings to the town until the estimated capacity share approximates its population share.
+The [BDOT10k layers](../national/README.md) contain 7,946,807 operating residential footprints across all 380 counties. This count differs from the statistical residential building count. Source dates, classification and mapping units differ. The game derives a local height and unit-size mix from the polygons and scales it to GUS totals in every district. Footprint area excludes holes and missing height defaults to two storeys. The national ledger estimates 12,829,147 floors at the populated start.
 
-In other districts the simulation estimates the mix from the local ratio of dwellings to residential buildings. Small houses average 1.5 floors. Apartment blocks use roughly four flats per floor. The resulting nationwide floor total, dwelling sizes, comfortable limits and occupancies are **model estimates**. A local roof inspection shows an approximate capacity. Mapped polygons and statistical buildings do not have a one-to-one correspondence. No nationwide address-level household register is used. Importing additional local graphics alone leaves the national model unchanged.
+Simplified municipal boundaries require a nearest-edge fallback for 230 residential features. In mixed municipalities the importer assigns whole buildings to the town in order of distance from its marker until the estimated capacity share approximates its population share. Both urban and rural parts retain their official totals. A roof inspection estimates capacity. No household register or resident identity is used. Individual floor counts, housing types, comfortable limits and occupancies can differ from the real building. Installing street layers changes visual detail independently of the embedded district table.
 
 ## Floors and capacity
 
@@ -50,7 +50,7 @@ Everyone in an overfilled dwelling loses **10 + 40 × (residents − limit) / re
 
 ## Rebuild and verify
 
-The two compact tables are embedded at compile time. Ordinary play requires no BDL calls. To refresh them from the project root on a development machine, use the commands below. The first call downloads and caches official JSON pages under `settlements/raw/bdl/` and checks municipal totals. The second program reads the prepared base and optional county layers. The verifier checks the original 11-county snapshot.
+The two compact tables are embedded at compile time. Ordinary play requires no BDL calls. To refresh them from the project root on a development machine, use the commands below. The first call downloads and caches official JSON pages under `settlements/raw/bdl/` and checks municipal totals. The second program reads the prepared base and all 16 provincial packs. The verifier requires all 3,203 districts and checks the original 11 counties independently.
 
 ```sh
 mkdir -p scratch

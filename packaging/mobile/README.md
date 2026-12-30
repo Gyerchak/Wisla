@@ -1,6 +1,6 @@
 # Wisła mobile build notes
 
-The reusable workflow in `.github/workflows/mobile.yml` takes a three-component version such as `0.1.0`. It builds the same Qt Widgets executable for physical ARM64 devices. The app obtains the separate map pack at first use.
+The reusable workflow in `.github/workflows/mobile.yml` takes a three-component version such as `0.4.0`. It builds the same Qt Widgets executable for physical ARM64 devices. The app obtains the two core map packs at first use.
 
 - Android 9+ uses Qt 6.10.3, NDK 27.2.12479018, SDK 36 and Java 17. The workflow aligns, signs and verifies a test APK and checks its ARM64 game and TLS libraries. Each build has an ephemeral signing key. An older APK may need to be uninstalled before installing a newer one. Uninstalling can erase local maps and saves.
 - iOS 17+ uses the Xcode device SDK. The IPA is unsigned and must be signed and provisioned before installation. It is not a simulator or App Store build. The workflow checks the bundle plist and ARM64 iOS executable.

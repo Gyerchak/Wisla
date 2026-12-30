@@ -15,8 +15,8 @@ Snap nearestSegment(P p, const Line &line, const vector<double> &accu) {
             p.y() < std::min(a.y(), b.y()) - r.away || p.y() > std::max(a.y(), b.y()) + r.away)
             continue;
         P q = project(p, a, b);
-        if (double d = dist(q, p); d < r.away)
-            r = {d, accu[j - 1] + dist(q, a), q};
+        if (double d = geo::distance(q, p); d < r.away)
+            r = {d, accu[j - 1] + geo::distance(q, a), q};
     }
     return r;
 }
@@ -24,7 +24,7 @@ double cap(const Project &p) {
     return (p.kind == Road   ? 17500
             : p.kind == Rail ? 34000
                              : 2000) *
-           p.scale * std::array{.55, 1., 1.65}[p.service];
+           p.scale * std::array{.55, 1., 1.65}[p.service] * p.intensity();
 }
 void terrainStats(Town &t, const Terrain &map) {
     auto l = map.land(t.pos, 32);
@@ -43,6 +43,44 @@ void terrainStats(Town &t, const Terrain &map) {
     t.river /= 5;
 }
 } // namespace
+int Project::cruise() const {
+    if (speedLimit)
+        return speedLimit;
+    if (kind == Rail)
+        return scale == 3 ? 220 : 145;
+    if (kind == Ship)
+        return 30;
+    return scale == 1 ? 55 : scale == 2 ? 85 : 100;
+}
+int Project::frequency() const {
+    return departures ? departures : kind == Rail ? 48 : kind == Ship ? 8 : 96;
+}
+double Project::intensity() const {
+    return departures ? double(departures) / (kind == Rail ? 48 : kind == Ship ? 8 : 96) : 1.;
+}
+vector<std::pair<double, int>> FlowGraph::stops(const vector<Town> &towns, const Project &r) {
+    vector<std::pair<double, int>> result;
+    if (!route(r.kind))
+        return result;
+    vector<double> accu(r.line.size());
+    for (int j = 1; j < r.line.size(); ++j)
+        accu[j] = accu[j - 1] + geo::distance(r.line[j - 1], r.line[j]);
+    auto box = r.line.boundingRect().adjusted(-77000, -12000, 77000, 12000);
+    for (int i = 0; i < int(towns.size()); ++i) {
+        auto &t = towns[i];
+        if (!box.contains(t.pos))
+            continue;
+        auto snap = nearestSegment(t.pos, r.line, accu);
+        auto radius = r.original ? (r.kind == Road ? 11000. : 4000.) : clamp(accu.back() * .09, 550., 6000.);
+        if (snap.away > radius * (t.rural ? .45 : 1.))
+            continue;
+        if (r.kind == Ship && std::min(snap.along, accu.back() - snap.along) > 500)
+            continue;
+        result.emplace_back(snap.along, i);
+    }
+    std::sort(result.begin(), result.end());
+    return result;
+}
 void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
     nodes.clear();
     edges.clear();
@@ -51,10 +89,11 @@ void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
     auto node = [&](P p, double radius) {
         int id = -1;
         for (int i = 0; i < int(nodes.size()); ++i)
-            if (double d = dist(nodes[i], p); d < radius) {
-                id = i;
-                radius = d;
-            }
+            if (dist(nodes[i], p) <= radius * 7)
+                if (double d = geo::distance(nodes[i], p); d < radius) {
+                    id = i;
+                    radius = d;
+                }
         if (id >= 0)
             return id;
         nodes.push_back(p);
@@ -66,17 +105,41 @@ void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
             const auto &l = list[i].line;
             ends[i] = {node(l.first(), 25), node(l.last(), 25)};
         }
+    // A ground crossing between two player alignments of the same kind
+    // creates a junction. Bridges, tunnels and starter grade separations stay independent.
+    for (int i = 0; i < int(list.size()); ++i) {
+        auto &a = list[i];
+        if (a.original || a.style != 0 || a.municipal || a.kind == Ship || !route(a.kind))
+            continue;
+        auto box = a.line.boundingRect().adjusted(-1, -1, 1, 1);
+        for (int j = 0; j < i; ++j) {
+            auto &b = list[j];
+            if (b.original || b.style != 0 || b.municipal || a.kind != b.kind ||
+                !box.intersects(b.line.boundingRect().adjusted(-1, -1, 1, 1)))
+                continue;
+            for (int u = 1; u < a.line.size(); ++u)
+                for (int v = 1; v < b.line.size(); ++v) {
+                    P cross;
+                    if (QLineF(a.line[u - 1], a.line[u])
+                            .intersects(QLineF(b.line[v - 1], b.line[v]), &cross) ==
+                        QLineF::BoundedIntersection)
+                        node(cross, 2);
+                }
+        }
+    }
+    const int baseNodes = int(nodes.size());
     for (int i = 0; i < int(list.size()); i++) {
         const auto &r = list[i];
         if (!route(r.kind) || r.municipal)
             continue;
         vector<double> accu(r.line.size());
         for (int j = 1; j < r.line.size(); j++)
-            accu[j] = accu[j - 1] + dist(r.line[j - 1], r.line[j]);
+            accu[j] = accu[j - 1] + geo::distance(r.line[j - 1], r.line[j]);
         const double len = accu.back();
+        const auto bounds = r.line.boundingRect().adjusted(-77000, -12000, 77000, 12000);
         vector<std::pair<double, int>> stops{{0, ends[i].first}, {len, ends[i].second}};
-        for (int j = 0; j < int(nodes.size()); j++) {
-            if (j == ends[i].first || j == ends[i].second)
+        for (int j = 0; j < baseNodes; ++j) {
+            if (!bounds.contains(nodes[j]) || j == ends[i].first || j == ends[i].second)
                 continue;
             bool town = j < int(towns.size());
             double radius =
@@ -88,11 +151,13 @@ void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
                 continue;
             if (r.kind == Ship && std::min(snap.along, len - snap.along) > 500)
                 continue;
+            if (town && r.skip.contains(j))
+                continue;
             if (town) {
                 // Local access is a transfer cost, not a detour of the main line.
                 int q = int(nodes.size());
                 nodes.push_back(snap.point);
-                edges.push_back({j, q, -1, .3 + snap.away * .002});
+                edges.push_back({j, q, -1, .3 + snap.away * .002, 0, 0, i});
                 stops.emplace_back(snap.along, q);
             } else
                 stops.emplace_back(snap.along, j);
@@ -112,11 +177,12 @@ void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
     }
 }
 void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
+    connections.clear();
     for (auto &t : towns) {
-        t.access = t.activity = t.exported = 0;
+        t.access = t.activity = t.exported = t.imports = t.shipments = 0;
     }
     for (auto &p : list) {
-        p.people = p.freight = 0;
+        p.people = p.freight = p.income = p.passengerKm = p.tonneKm = 0;
         p.capacity = cap(p);
     }
     for (auto &e : edges)
@@ -127,7 +193,7 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
     // Retain every itinerary until aggregate demand is known, then ration capacity
     // using the busiest section along its actual path. No unserved trip earns income.
     struct Request {
-        int from;
+        int from, to;
         double people, tons, access;
         vector<int> path;
     };
@@ -160,7 +226,7 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
                 double tons = t.delivery *
                               (t.pop * .0007 + t.units[Mill] * 45 + t.units[Farm] * (12 + 55 * t.crop)) *
                               reach;
-                requests.push_back({i, people, tons, access, {}});
+                requests.push_back({i, n, people, tons, access, {}});
                 for (int u = n; u != i;) {
                     requests.back().path.push_back(prev[u]);
                     auto &e = edges[prev[u]];
@@ -172,14 +238,16 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
             for (int idx : adj[n]) {
                 auto &e = edges[idx];
                 int next = e.a == n ? e.b : e.a;
-                double speed = e.project < 0                  ? 32
-                               : list[e.project].kind == Rail ? 145
-                               : list[e.project].kind == Ship ? 30
-                               : list[e.project].scale == 1   ? 55
-                                                              : 100;
-                if (e.project >= 0)
-                    speed *= std::array{.85, 1., 1.08}[list[e.project].service];
-                double alt = d + e.km * 60 / speed;
+                double speed = e.project < 0 ? 32.
+                                             : list[e.project].cruise() *
+                                                   std::array{.85, 1., 1.08}[list[e.project].service];
+                double wait = 0;
+                if (e.boarding >= 0 && n == e.a) {
+                    const auto &line = list[e.boarding];
+                    if (line.kind != Road)
+                        wait = 720. / line.frequency();
+                }
+                double alt = d + e.km * 60 / speed + wait;
                 if (alt < time[next]) {
                     time[next] = alt;
                     prev[next] = idx;
@@ -188,7 +256,7 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
             }
         }
     }
-    vector<double> capacity(edges.size(), 1.);
+    vector<double> capacity(edges.size(), 1.), goods(edges.size(), 1.);
     for (auto &p : list) {
         p.served = 1;
         p.peak = 0;
@@ -201,26 +269,64 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
         p.people = std::max(p.people, e.load);
         p.freight = std::max(p.freight, e.tons);
         capacity[idx] = std::min(1., p.capacity / std::max(1., e.load + 2 * e.tons));
+        goods[idx] = capacity[idx];
+        if (p.priority && capacity[idx] < 1) {
+            auto share = [](double budget, double demand) {
+                return demand > 0 ? clamp(budget / demand, 0., 1.) : 1.;
+            };
+            if (p.priority == 1) {
+                capacity[idx] = share(p.capacity, e.load);
+                goods[idx] = share(p.capacity - e.load, 2 * e.tons);
+            } else {
+                goods[idx] = share(p.capacity, 2 * e.tons);
+                capacity[idx] = share(p.capacity - 2 * e.tons, e.load);
+            }
+        }
         p.peak = std::max(p.peak, (e.load + 2 * e.tons) / p.capacity);
-        p.served = std::min(p.served, capacity[idx]);
+        p.served = std::min({p.served, capacity[idx], goods[idx]});
     }
     for (auto &r : requests) {
-        double delivered = 1;
-        for (int i : r.path)
+        double delivered = 1, deliveredGoods = 1;
+        for (int i : r.path) {
             delivered = std::min(delivered, capacity[i]);
+            deliveredGoods = std::min(deliveredGoods, goods[i]);
+        }
         auto &t = towns[r.from];
         t.activity += r.people * delivered;
-        t.exported += r.tons * delivered;
+        t.exported += r.tons * deliveredGoods;
+        auto &dst = towns[r.to];
+        if (dst.nation != t.nation) {
+            t.shipments += r.tons * deliveredGoods;
+            dst.imports += r.tons * deliveredGoods;
+        }
+        std::array<double, Ship + 1> distances{};
+        for (int index : r.path)
+            if (auto &e = edges[index]; e.project >= 0) {
+                auto &project = list[e.project];
+                distances[project.kind] += e.km;
+                project.passengerKm += e.km * r.people * delivered;
+                project.tonneKm += e.km * r.tons * deliveredGoods;
+            }
+        int mode = int(std::max_element(distances.begin() + Road, distances.end()) - distances.begin());
+        connections.push_back({r.from, r.to, r.people * delivered, r.tons * deliveredGoods, mode});
         t.access += r.access * delivered;
     }
+    for (auto &p : list)
+        if (route(p.kind)) {
+            const auto fee = p.kind == Road ? .015 : p.kind == Rail ? .11 : .055;
+            p.income = (p.passengerKm * fee + p.tonneKm * .08) * 30 / 1e6;
+        }
     for (auto &t : towns)
         t.access = 1 - std::exp(-t.access * .55);
 }
-void World::reset(bool existing, bool network, bool client) {
+void World::reset(bool existing, bool network, bool client, bool expanded) {
+    continental = expanded;
+    atlas = expanded ? &geo::Atlas::get() : nullptr;
     shared = network;
     replica = client;
     foreign.clear();
     graph = {};
+    supply.reset();
     settled = existing;
     towns.clear();
     projects.clear();
@@ -228,7 +334,8 @@ void World::reset(bool existing, bool network, bool client) {
     month = 0;
     costIndex = 1;
     plan = 50;
-    materials = shared ? 2500 : 500;
+    nationalPlans = {};
+    materials = continental ? 30000 : shared ? 2500 : 500;
     home = 0;
     change = netAbroad = invest = 0;
     auto stock = readJson("geography/stock.json").object();
@@ -252,16 +359,36 @@ void World::reset(bool existing, bool network, bool client) {
                 t.inflow = o["arrivals"].toDouble() / 6.;
                 t.foreign = (o["immigrants"].toDouble() - o["emigrants"].toDouble()) / 6.;
             }
+            t.coreResidents = t.pop;
             terrainStats(t, map);
             towns.push_back(t);
         }
     }
-    if (shared) {
+    if (continental) {
+        towns.reserve(basePoland + atlas->hubs.size());
+        for (const auto &site : atlas->hubs) {
+            Town t;
+            t.name = site.name;
+            t.province = site.regionName;
+            t.code = site.code;
+            t.pos = site.pos;
+            t.nation = site.country;
+            if (existing) {
+                t.pop = t.base = site.population;
+                t.coreResidents = site.people;
+                t.inflow = t.outflow = t.pop * .0012;
+                t.natural = t.pop * .00004;
+            }
+            terrainStats(t, map);
+            towns.push_back(t);
+        }
+    } else if (shared) {
         for (auto entry : readJson(":/international/cities.json").array()) {
             auto o = entry.toObject();
             Town t;
             t.name = o["name"].toString();
             t.province = o["country"].toString();
+            t.nation = o["code"].toString().left(2);
             t.code = o["code"].toString();
             t.pos = {o["x"].toDouble(), o["y"].toDouble()};
             if (existing)
@@ -288,21 +415,37 @@ void World::reset(bool existing, bool network, bool client) {
         p.ref = o["ref"].toString();
         p.line = geometry(o["points"].toArray());
         p.original = true;
+        p.payer = budgetIndex.value("PL");
         projects.push_back(p);
     }
-    // Route excess water to the steepest lower neighbour within 25 km.
+    // Catchments only drain locally. A latitude-aware index avoids a quadratic
+    // all-country comparison at startup.
+    QHash<QPair<int, int>, vector<int>> cells;
+    auto bin = [](P p) {
+        return QPair<int, int>(int(std::floor(p.x() / 25000.)), int(std::floor(p.y() / 25000.)));
+    };
+    for (int i = 0; i < int(towns.size()); ++i)
+        cells[bin(towns[i].pos)].push_back(i);
     for (auto &a : towns) {
+        auto [x, y] = bin(a.pos);
+        int rx = std::min(7, 1 + int(1. / geo::scaleX(a.pos)));
         double best = 0;
-        for (int i = 0; i < int(towns.size()); i++) {
-            auto &b = towns[i];
-            if (b.grade >= a.grade)
-                continue;
-            double d = dist(a.pos, b.pos);
-            if (d < 25000 && (a.grade - b.grade) / std::max(1., d) > best) {
-                best = (a.grade - b.grade) / std::max(1., d);
-                a.downstream = i;
+        for (int j = y - 1; j <= y + 1; j++)
+            for (int k = x - rx; k <= x + rx; k++) {
+                auto it = cells.constFind({k, j});
+                if (it == cells.cend())
+                    continue;
+                for (int i : it.value()) {
+                    auto &b = towns[i];
+                    if (b.grade >= a.grade)
+                        continue;
+                    double d = geo::distance(a.pos, b.pos);
+                    if (d < 25000 && (a.grade - b.grade) / std::max(1., d) > best) {
+                        best = (a.grade - b.grade) / std::max(1., d);
+                        a.downstream = i;
+                    }
+                }
             }
-        }
     }
     rebuild();
     history.push_back(pop);
@@ -316,10 +459,11 @@ int World::find(QString name) const {
 int World::nearest(P pos, double limit) const {
     int best = -1;
     for (int i = 0; i < int(towns.size()); i++)
-        if (double d = dist(pos, towns[i].pos); d < limit) {
-            best = i;
-            limit = d;
-        }
+        if (dist(pos, towns[i].pos) < limit * 7)
+            if (double d = geo::distance(pos, towns[i].pos); d < limit) {
+                best = i;
+                limit = d;
+            }
     return best;
 }
 int World::found(P pos) {
@@ -332,6 +476,8 @@ int World::found(P pos) {
     t.name = QString("Nowa Osada %1").arg(towns.size() + 1);
     t.pos = pos;
     t.gov = gov;
+    if (continental)
+        t.nation = budgets[gov[State]].code;
     t.province = budgets[gov[Region]].name;
     terrainStats(t, map);
     towns.push_back(t);
@@ -340,11 +486,14 @@ int World::found(P pos) {
 void World::rebuild(bool topology) {
     for (auto &t : towns) {
         t.units.fill(0);
+        t.utility.plants.fill(0);
         t.publicHomes = {};
     }
     for (auto &p : projects)
         if (!route(p.kind)) {
             auto &t = towns.at(p.owner);
+            if (p.kind == Power)
+                t.utility.plants[clamp(p.style, 0, 3)] += 26.4 * p.scale;
             if (p.kind == Housing) {
                 const auto block = housing::design(p.style, p.storeys());
                 for (int i = 0; i < 4; i++)
@@ -357,6 +506,8 @@ void World::rebuild(bool topology) {
         }
     for (auto &p : projects)
         p.municipal = shared && route(p.kind) && budgets[p.payer].tier == Local;
+    if (topology || replica)
+        buildConduits();
     if (!replica && (topology || towns.size() > graph.nodes.size()))
         graph.build(towns, projects);
     assess();
@@ -364,6 +515,7 @@ void World::rebuild(bool topology) {
 void World::assess() {
     if (!replica)
         graph.flow(towns, projects);
+    utilities();
     pop = passengers = cargo = 0;
     for (auto &b : budgets)
         b.residents = 0;
@@ -373,7 +525,7 @@ void World::assess() {
             budgets[id].residents += t.pop;
         const int tax = taxRate(t);
         const double countyServices = budgets[t.gov[County]].effectiveness();
-        const double nationalServices = budgets[0].effectiveness();
+        const double nationalServices = budgets[t.gov[State]].effectiveness();
         t.stockHomes = t.baseHomes;
         t.stockHomes += t.publicHomes;
         t.stockHomes += housing::privateStock(int(t.privateHomes), !t.rural);
@@ -383,15 +535,6 @@ void World::assess() {
         t.jobs = t.base * ((t.rural ? .395 : .498) + intensity) + t.privateJobs + u[Office] * 24 +
                  u[Mill] * 125 + u[Farm] * 22 + u[Station] * 32;
         double d = std::max(100., t.pop);
-        for (int k = Power; k <= Signal; k++) {
-            double added = u[k] * std::array{48000., 18000., 21000., 24000., 60000.}[k - Power];
-            double base = t.base * (k == Heat ? .92 : 1.04);
-            auto tier = (k == Power || k == Signal) ? Region : Local;
-            t.services[k - Power] = std::min(1., (base + added) * budgets[t.gov[tier]].effectiveness() / d);
-        }
-        for (int k = 1; k < 5; k++)
-            t.services[k] *= .18 + .82 * t.services[0];
-        t.services[1] *= std::min(1., t.stock * 1.4) * t.quality;
         double jobs = std::min(1., t.jobs * t.workforce / (d * .5));
         t.rent = clamp(.65 + .4 * t.access + 3.1 * (t.pop / std::max(1., t.homes) - .87), .45, 2.4);
         t.wage = clamp(.85 + .13 * t.access + .33 * (t.jobs / (d * .5) - .86), .65, 1.9);
@@ -403,7 +546,8 @@ void World::assess() {
                       .11 * t.quality + .08 * t.trees + park - industrial + .15 * (countyServices - 1) +
                       .1 * (nationalServices - 1) - (tax - 18) * .006 + .07 * (t.wage - t.rent),
                   0., 1.);
-        t.appeal = std::max(0., t.appeal - t.occupancy.penalty);
+        t.appeal =
+            std::max(0., t.appeal - t.occupancy.penalty - supply.penalty(t.nation, int(&t - towns.data())));
         pop += t.pop;
         passengers += t.activity;
         cargo += t.exported;
@@ -412,9 +556,32 @@ void World::assess() {
 void World::tick() {
     if (replica)
         return;
-    const double planned = plan * .01;
+    // Aggregate procurement and the construction reserve are shared. Local
+    // investment and industrial orders use the government's own percentage.
+    double planned = plan * .01;
+    if (continental && pop > 0 && !nationalPlans.isEmpty()) {
+        planned = 0;
+        for (auto it = capitals.cbegin(); it != capitals.cend(); ++it)
+            planned += budgets[budgetIndex.value(it.key())].residents / pop * allocation(it.key()) * .01;
+    }
     const double before = pop;
-    double leaving = 0, weights = 0, ore = 0;
+    vector<double> leaving(budgets.size()), weights(budgets.size()), incoming(towns.size()),
+        moving(towns.size());
+    if (continental) {
+        // Cross-border relocation requires an actual route. No external pool is
+        // counted twice: deduct the same number from the origin as the receiver gains.
+        for (auto f : graph.connections) {
+            auto &a = towns[f.from];
+            auto &b = towns[f.to];
+            if (a.nation == b.nation)
+                continue;
+            double draw = std::max(0., b.appeal - a.appeal + .04 * (b.wage - a.wage));
+            double amount = std::max(0., std::min({a.pop * .003 - moving[f.from], f.trips * draw * .04,
+                                                   b.homes * 1.08 - b.pop - incoming[f.to]}));
+            moving[f.from] += amount;
+            incoming[f.to] += amount;
+        }
+    }
     for (auto &b : budgets)
         b.revenue = b.services = b.maintenance = 0;
     vector<double> weight(towns.size()), runoff(towns.size()), waste(towns.size());
@@ -424,12 +591,12 @@ void World::tick() {
         auto &u = t.units;
         const int tax = taxRate(t);
         collect(t);
-        ore +=
-            t.workforce * t.delivery * (u[Mill] * 3 + u[Farm] * (.35 + t.crop)) * (.3 + .7 * t.services[0]);
         // Monthly water balance in normalized catchment units.
         const double season = std::cos((month + 1) * std::numbers::pi / 6.);
         double demand = t.pop / std::max(2000., t.base + u[Pump] * 12000.);
-        t.stock = clamp(t.stock + .031 + .04 * t.river + .014 * season - .032 * demand, 0., 1.4);
+        t.stock = clamp(t.stock + .019 + .04 * t.river + .00025 * t.utility.rain + .009 * season -
+                            .028 * demand - .0003 * std::max(0., t.utility.temperature - 21.),
+                        0., 1.4);
         double pollution =
             .08 * (1 - t.services[2]) * std::min(1., demand) + .012 * u[Mill] / (1 + u[Sewage]);
         t.quality = clamp(t.quality + .028 * t.services[2] - .004 - pollution, .05, 1.);
@@ -441,8 +608,8 @@ void World::tick() {
         }
         // Private capital and public allocation can both operate in the same month.
         const double growth = clamp((t.appeal - .38) * 2, 0., 1.5);
-        double investment =
-            (1 - planned) * growth * t.pop * .0007 * clamp((32 - tax) / 14., 0., 1.5) / costIndex;
+        double investment = (1 - allocation(t.nation) * .01) * growth * t.pop * .0007 *
+                            clamp((32 - tax) / 14., 0., 1.5) / costIndex;
         t.privateHomes += investment * t.rent * clamp(1.12 - t.homes / std::max(1., t.pop), 0., 1.);
         t.privateJobs += investment / t.wage * clamp(.58 - t.jobs / std::max(1., t.pop), 0., 1.);
         invest += investment;
@@ -459,28 +626,34 @@ void World::tick() {
             abroad = std::min(room + extra, 2. + .035 * t.jobs + .03 * t.homes) * (.3 + t.appeal);
         abroad = clamp(abroad, -.02 * t.pop, room + extra);
         netAbroad += abroad;
-        t.migration = abroad - out;
+        t.crossMoves = incoming[i] - moving[i];
+        t.migration = abroad - out + t.crossMoves;
         t.change = t.migration + natural;
-        leaving += out;
+        leaving[t.gov[State]] += out;
         weight[i] = (t.inflow + .001 * t.jobs) * std::pow(.2 + t.appeal, 3) *
                     clamp((room * 22 + extra) / std::max(1., t.homes), 0., 1.);
-        weights += weight[i];
+        weights[t.gov[State]] += weight[i];
     }
     for (int i = 0; i < int(towns.size()); i++) {
         auto &t = towns[i];
-        double arrivals = weights > 0 ? leaving * weight[i] / weights : leaving * t.pop / std::max(1., pop);
+        int state = t.gov[State];
+        double arrivals = weights[state] > 0
+                              ? leaving[state] * weight[i] / weights[state]
+                              : leaving[state] * t.pop / std::max(1., budgets[state].residents);
         t.migration += arrivals;
         t.change += arrivals;
         t.pop = std::max(0., t.pop + t.change);
         t.stock = std::min(1.4, t.stock + runoff[i]);
         t.quality = std::max(.05, t.quality - waste[i]);
     }
+    settleBudgets();
+    supply.advance(*this);
+    const double ore = supply.materialsKt;
     const double inputDemand = invest * .0006 + planned * 4;
     const double localSupply = ore + .00009 * cargo + 1;
     const double clearingPrice = clamp(1 + .04 * (inputDemand - localSupply), .75, 1.65);
     costIndex += .2 * (clearingPrice - costIndex);
     materials += ore + planned * 12;
-    settleBudgets();
     month++;
     assess();
     change = pop - before;
@@ -488,9 +661,31 @@ void World::tick() {
     if (history.size() > 60)
         history.erase(history.begin());
 }
+bool World::setAllocation(const QString &cc, int percent) {
+    if (percent < 0 || percent > 100)
+        return false;
+    if (continental) {
+        if (!capitals.contains(cc))
+            return false;
+        nationalPlans.insert(cc, percent);
+    } else
+        plan = percent;
+    return true;
+}
+int World::projectAllocation(const Project &p) const {
+    if (!continental || nationalPlans.isEmpty() || p.line.isEmpty())
+        return plan;
+    int first = allocation(countryCode(p.line.first()));
+    if (!route(p.kind))
+        return first;
+    // The host builds cross-border links on an equal bilateral basis.
+    return (first + allocation(countryCode(p.line.last())) + 1) / 2;
+}
 double World::cost(const Project &p) const {
-    double c = items[p.kind].price * (route(p.kind) ? length(p.line) * .001 : 1.);
-    c *= 1 + (1 - plan * .01) * (costIndex - 1);
+    double c = items[p.kind].price * (route(p.kind) ? geo::length(p.line) * .001 : 1.);
+    if (p.kind == Power)
+        c *= std::array{1., 1.12, .8, 1.6}[clamp(p.style, 0, 3)];
+    c *= 1 + (1 - projectAllocation(p) * .01) * (costIndex - 1);
     if (p.kind == Housing || p.kind == Office) {
         const double n = p.storeys();
         // Keep the two-storey starter price, with higher structural costs above eight floors.
@@ -509,6 +704,9 @@ QString World::build(Project p, bool batch) {
     int oldCount = int(towns.size());
     if (p.kind < Road || p.kind > Park || p.scale < 1 || p.scale > 3 || p.line.isEmpty())
         return "Invalid project";
+    if (p.kind == Power && p.style == 3 && map.land(p.line.first(), 32).water < .01 &&
+        map.land(p.line.first(), 16).water < .01)
+        return "Hydropower requires a site near water";
     if (p.style < 0 || p.style > 5 || p.floors < 0 || p.floors > 30)
         return "Invalid building design";
     if (p.kind == Housing || p.kind == Office)
@@ -517,18 +715,24 @@ QString World::build(Project p, bool batch) {
         p.floors = 0;
     if (route(p.kind)) {
         const bool cross = international(p);
-        if (shared && (!playable(p.line.first()) || !playable(p.line.last())))
+        if ((continental || shared) && p.kind != Ship &&
+            (!playable(p.line.first()) || !playable(p.line.last())))
             return "Choose endpoints in a playable area";
-        if (p.line.size() < 2 || length(p.line) < 12)
+        if (p.line.size() < 2 || geo::length(p.line) < 12)
             return "Extend the route at least 12 m";
-        if (length(p.line) > 1200000)
-            return "Route exceeds 1,200 km";
+        if (geo::length(p.line) > (continental ? 24000000 : 1200000))
+            return continental ? "Route exceeds 24,000 km" : "Route exceeds 1,200 km";
         for (int k = 1; k < p.line.size(); k++) {
             P a = p.line[k - 1], b = p.line[k];
-            int steps = std::max(1, int(std::ceil(dist(a, b) / 500.)));
+            int steps = std::max(1, int(std::ceil(geo::distance(a, b) / (continental ? 3000. : 500.))));
             for (int s = 0; s <= steps; s++) {
                 auto point = a + (b - a) * s / steps;
-                if (cross) {
+                if (continental) {
+                    if (!geo::within(point))
+                        return "Outside the continental map";
+                    if (p.kind != Ship && p.style == 0 && !playable(point) && map.land(point).water > .5)
+                        return "Over open water use a bridge, tunnel or shipping line";
+                } else if (cross) {
                     if (!QRectF(Terrain::west, Terrain::north - 819200, 819200, 819200).contains(point))
                         return "Route leaves the terrain";
                 } else if (!playable(point))
@@ -544,11 +748,11 @@ QString World::build(Project p, bool batch) {
         if (!dryLand(p.line.first()))
             return "Choose dry land in a playable area";
         for (auto &other : projects)
-            if (!route(other.kind) && dist(p.line.first(), other.line.first()) < 22)
+            if (!route(other.kind) && geo::distance(p.line.first(), other.line.first()) < 22)
                 return "Site occupied";
     }
     p.cost = cost(p);
-    double stock = p.cost * plan * .0008;
+    double stock = p.cost * projectAllocation(p) * .0008;
     p.payer = payerFor(p);
     auto &budget = budgets[p.payer];
     if (budget.cash < p.cost)
@@ -583,7 +787,7 @@ bool World::move(int i, P pos) {
     if (i < 0 || i >= int(projects.size()) || route(projects[i].kind) || !dryLand(pos))
         return false;
     for (int j = 0; j < int(projects.size()); j++)
-        if (i != j && !route(projects[j].kind) && dist(pos, projects[j].line.first()) < 22)
+        if (i != j && !route(projects[j].kind) && geo::distance(pos, projects[j].line.first()) < 22)
             return false;
     auto &p = projects[i];
     // A grant-funded asset cannot be moved out of the paying authority.
@@ -594,13 +798,78 @@ bool World::move(int i, P pos) {
     rebuild();
     return true;
 }
+double World::upgradeCost(int index, int tier) const {
+    const auto &p = projects[index];
+    if (tier <= p.scale)
+        return 0;
+    auto improved = p;
+    improved.scale = tier;
+    return std::max(0., cost(improved) - cost(p));
+}
+QString World::configure(int index, const QJsonObject &changes) {
+    if (index < 0 || index >= int(projects.size()) || !route(projects[index].kind))
+        return "Select a route";
+    auto &p = projects[index];
+    int runs = changes["runs"].toInt(-1), priority = changes["priority"].toInt(-1),
+        limit = changes["speed"].toInt(-1);
+    int first = changes["first"].toInt(-1), tier = changes["tier"].toInt(-1);
+    if (runs < 0 || runs > 192 || priority < 0 || priority > 2 || limit < 0 ||
+        limit > (p.kind == Road   ? 140
+                 : p.kind == Rail ? 320
+                                  : 70) ||
+        (limit && limit < 10) || first < 0 || first >= 1440 || tier < p.scale || tier > 3)
+        return "Invalid operating plan";
+    if (p.municipal && tier == 3)
+        return "Motorways require the host";
+    QSet<int> skip;
+    for (auto k : changes["skip"].toArray()) {
+        int stop = k.toInt(-1);
+        if (stop < 0 || stop >= int(towns.size()) || skip.size() >= 256)
+            return "Invalid station";
+        skip.insert(stop);
+    }
+    int utilities = changes["utilities"].toInt(p.utilities);
+    if (utilities < 0 || utilities > 31 || (p.kind == Ship && utilities))
+        return "Invalid utility selection";
+    auto amount = upgradeCost(index, tier) + utilityInstall(utilities & ~p.utilities, geo::length(p.line)),
+         stock = amount * projectAllocation(p) * .0008;
+    auto &b = budgets[p.payer];
+    if (amount > 0 && (b.cash < amount || materials < stock))
+        return "Insufficient funds or materials for this expansion";
+    b.cash -= amount;
+    b.capital -= amount;
+    materials -= stock;
+    p.cost += amount;
+    bool topology = p.skip != skip || p.utilities != utilities;
+    p.utilities = utilities;
+    p.departures = runs;
+    p.priority = priority;
+    p.speedLimit = limit;
+    p.firstDeparture = first;
+    p.scale = tier;
+    p.skip = skip;
+    rebuild(topology);
+    return {};
+}
 QJsonObject World::state() const {
-    QJsonArray districts, builds, h, service;
+    QJsonArray districts, builds, h, service, operations;
+    for (int i = 0; i < int(projects.size()); ++i) {
+        const auto &p = projects[i];
+        if (!route(p.kind))
+            continue;
+        QJsonArray skip;
+        auto stops = p.skip.values();
+        std::sort(stops.begin(), stops.end());
+        for (int stop : stops)
+            skip.append(stop);
+        operations.append(QJsonArray{i, p.departures, p.priority, p.speedLimit, p.firstDeparture, p.scale,
+                                     skip, p.utilities});
+    }
     for (auto &p : projects)
         service.append(p.service);
     for (auto &t : towns)
         districts.append(QJsonArray{t.code, t.pos.x(), t.pos.y(), t.pop, t.privateHomes, t.privateJobs,
-                                    t.stock, t.quality, t.change, t.migration});
+                                    t.stock, t.quality, t.change, t.migration, t.crossMoves});
     for (auto &p : projects)
         if (!p.original) {
             QJsonArray path;
@@ -610,10 +879,26 @@ QJsonObject World::state() const {
         }
     for (double x : history)
         h.append(x);
-    return {{"shared", shared},       {"version", 3},        {"finance", finances()}, {"service", service},
-            {"costIndex", costIndex}, {"existing", settled}, {"home", home},          {"month", month},
-            {"materials", materials}, {"plan", plan},        {"towns", districts},    {"projects", builds},
-            {"history", h},           {"abroad", netAbroad}, {"change", change},      {"invest", invest}};
+    return {{"operations", operations},
+            {"continental", continental},
+            {"supply", supply.state()},
+            {"shared", shared},
+            {"version", 4},
+            {"finance", finances()},
+            {"service", service},
+            {"costIndex", costIndex},
+            {"existing", settled},
+            {"home", home},
+            {"month", month},
+            {"materials", materials},
+            {"plan", plan},
+            {"countryPlans", nationalPlans},
+            {"towns", districts},
+            {"projects", builds},
+            {"history", h},
+            {"abroad", netAbroad},
+            {"change", change},
+            {"invest", invest}};
 }
 bool World::save(QString path) const {
     QSaveFile f(path);
@@ -632,10 +917,11 @@ bool World::load(QString path) {
     return restore(data);
 }
 bool World::restore(const QJsonObject &data, bool fromNetwork) {
-    if (data["shared"].toBool() != shared || (fromNetwork && !replica))
+    if (data["continental"].toBool() != continental || data["shared"].toBool() != shared ||
+        (fromNetwork && !replica))
         return false;
     const int version = data["version"].toInt();
-    if (version < 1 || version > 3)
+    if (version < 1 || version > 4)
         return false;
     auto d = data["towns"].toArray();
     auto projs = data["projects"].toArray();
@@ -644,8 +930,8 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         return false;
     for (int i = 0; i < d.size(); i++) {
         auto a = d[i].toArray();
-        if (a.size() != 10 || a[3].toDouble(-1) < 0 || a[3].toDouble() > 100000000 || a[4].toDouble(-1) < 0 ||
-            a[4].toDouble() > 100000000)
+        if ((a.size() != 10 && a.size() != 11) || a[3].toDouble(-1) < 0 || a[3].toDouble() > 100000000 ||
+            a[4].toDouble(-1) < 0 || a[4].toDouble() > 100000000)
             return false;
         if (i < fixedTowns && a[0].toString() != towns.at(i).code)
             return false;
@@ -654,21 +940,21 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         return v.isDouble() && v.toDouble() >= lo && v.toDouble() <= hi;
     };
     if (fromNetwork) {
-        if (!inRange(data["month"], 0, 1000000) || data["history"].toArray().size() > 60 || d.size() > 8000 ||
-            projs.size() > 12000)
+        if (!inRange(data["month"], 0, 1000000) || data["history"].toArray().size() > 60 ||
+            d.size() > 15000 || projs.size() > 12000)
             return false;
         for (auto v : d) {
             const auto a = v.toArray();
-            if (!inRange(a[1], 90400, 909600) || !inRange(a[2], 90400, 909600) || !inRange(a[5], 0, 1e8) ||
-                !inRange(a[6], 0, 2) || !inRange(a[7], 0, 1) || !inRange(a[8], -1e8, 1e8) ||
-                !inRange(a[9], -1e8, 1e8))
+            if (!a[1].isDouble() || !a[2].isDouble() || !geo::within(P(a[1].toDouble(), a[2].toDouble())) ||
+                !inRange(a[5], 0, 1e8) || !inRange(a[6], 0, 2) || !inRange(a[7], 0, 1) ||
+                !inRange(a[8], -1e8, 1e8) || !inRange(a[9], -1e8, 1e8))
                 return false;
         }
     }
     vector<Project> builds;
     for (auto v : projs) {
         auto a = v.toArray();
-        if (a.size() != 8 && (version == 3 || a.size() != 7))
+        if (a.size() != 8 && (version >= 3 || a.size() != 7))
             return false;
         Project p;
         p.kind = a[0].toInt();
@@ -683,7 +969,8 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
                 return false;
             for (auto pt : line) {
                 auto q = pt.toArray();
-                if (q.size() != 2 || !inRange(q[0], 90400, 909600) || !inRange(q[1], 90400, 909600))
+                if (q.size() != 2 || !q[0].isDouble() || !q[1].isDouble() ||
+                    !geo::within(P(q[0].toDouble(), q[1].toDouble())))
                     return false;
             }
         }
@@ -697,6 +984,34 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
             return false;
         builds.push_back(p);
     }
+    auto operations = data["operations"].toArray();
+    if (size_t(operations.size()) > 4 + builds.size())
+        return false;
+    QSet<int> seenRoutes;
+    for (auto row : operations) {
+        auto c = row.toArray();
+        if (c.size() != 8 || !inRange(c[7], 0, 31) || !inRange(c[0], 0, 3 + builds.size()) ||
+            !inRange(c[1], 0, 192) || !inRange(c[2], 0, 2) || !inRange(c[3], 0, 320) ||
+            !inRange(c[4], 0, 1439) || !inRange(c[5], 1, 3) || !c[6].isArray() || c[6].toArray().size() > 256)
+            return false;
+        int idx = c[0].toInt(-1);
+        if (idx < 0 || seenRoutes.contains(idx))
+            return false;
+        if (idx >= 4 && !route(builds[idx - 4].kind))
+            return false;
+        seenRoutes.insert(idx);
+        for (auto st : c[6].toArray())
+            if (st.toInt(-1) < 0 || st.toInt() >= d.size())
+                return false;
+    }
+    const auto selectedPlans = data["countryPlans"].toObject();
+    for (auto it = selectedPlans.begin(); it != selectedPlans.end(); ++it)
+        if (!continental || !capitals.contains(it.key()) || it.value().toInt(-1) < 0 ||
+            it.value().toInt() > 100)
+            return false;
+    SupplyChain savedSupply;
+    if (!savedSupply.restore(data["supply"].toObject(), int(d.size())))
+        return false;
     if (version >= 2 && !validFinances(data["finance"].toObject(), 4 + builds.size()))
         return false;
     if (fromNetwork) {
@@ -706,7 +1021,7 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         towns.resize(fixedTowns);
         projects.resize(4);
     } else
-        reset(data["existing"].toBool(), shared);
+        reset(data["existing"].toBool(), shared, false, continental);
     for (int i = 0; i < d.size(); i++) {
         auto a = d[i].toArray();
         if (i >= int(towns.size())) {
@@ -714,6 +1029,8 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
             t.name = QString("Nowa Osada %1").arg(i + 1);
             t.pos = {a[1].toDouble(), a[2].toDouble()};
             t.gov = location(t.pos);
+            if (continental)
+                t.nation = budgets[t.gov[State]].code;
             t.province = budgets[t.gov[Region]].name;
             terrainStats(t, map);
             towns.push_back(t);
@@ -726,8 +1043,22 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         t.quality = a[7].toDouble();
         t.change = a[8].toDouble();
         t.migration = a[9].toDouble();
+        t.crossMoves = a.size() == 11 ? clamp(a[10].toDouble(), -1e8, 1e8) : 0.;
     }
     projects.insert(projects.end(), builds.begin(), builds.end());
+    for (auto row : operations) {
+        auto a = row.toArray();
+        auto &line = projects[a[0].toInt()];
+        line.departures = a[1].toInt();
+        line.priority = a[2].toInt();
+        line.speedLimit = a[3].toInt();
+        line.firstDeparture = a[4].toInt();
+        line.scale = a[5].toInt(1);
+        line.skip.clear();
+        line.utilities = a[7].toInt();
+        for (auto i : a[6].toArray())
+            line.skip.insert(i.toInt());
+    }
     auto service = data["service"].toArray();
     for (int i = 0; i < int(projects.size()) && i < service.size(); i++)
         projects[i].service = clamp(service[i].toInt(1), 0, 2);
@@ -735,8 +1066,10 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
     home = h;
     month = data["month"].toInt();
     restoreFinances(data);
+    supply = std::move(savedSupply);
     materials = data["materials"].toDouble();
     plan = clamp(data["plan"].toInt(), 0, 100);
+    nationalPlans = selectedPlans;
     netAbroad = data["abroad"].toDouble();
     change = data["change"].toDouble();
     invest = data["invest"].toDouble();
@@ -748,8 +1081,11 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         for (int i = 0; i < int(towns.size()); ++i) {
             auto &t = towns[i];
             auto v = demand.at(i).toArray();
-            if (v.size() != 5)
+            if (v.size() != 8)
                 return false;
+            t.imports = clamp(v[5].toDouble(), 0., 1e10);
+            t.shipments = clamp(v[6].toDouble(), 0., 1e10);
+            t.crossMoves = clamp(v[7].toDouble(), -1e8, 1e8);
             t.access = clamp(v[0].toDouble(), 0., 1.);
             t.activity = clamp(v[1].toDouble(), 0., 1e10);
             t.exported = clamp(v[2].toDouble(), 0., 1e10);
@@ -759,8 +1095,11 @@ bool World::restore(const QJsonObject &data, bool fromNetwork) {
         for (int i = 0; i < int(projects.size()); ++i) {
             auto &p = projects[i];
             auto v = links.at(i).toArray();
-            if (v.size() != 5)
+            if (v.size() != 8)
                 return false;
+            p.income = clamp(v[5].toDouble(), 0., 1.e9);
+            p.passengerKm = clamp(v[6].toDouble(), 0., 1.e14);
+            p.tonneKm = clamp(v[7].toDouble(), 0., 1.e14);
             p.people = clamp(v[0].toDouble(), 0., 1e10);
             p.freight = clamp(v[1].toDouble(), 0., 1e10);
             p.capacity = clamp(v[2].toDouble(), 1., 1e9);

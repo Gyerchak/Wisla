@@ -1,5 +1,7 @@
 #pragma once
+#include "atlas.hpp"
 #include "housing.hpp"
+#include "supply/chain.hpp"
 #include <QtCore>
 #include <QtGui/QImage>
 #include <QtGui/QPainterPath>
@@ -50,7 +52,10 @@ struct Land {
     double tree = 0, crop = 0, built = 0, water = 0, grass = 0, marsh = 0;
 };
 struct Terrain {
-    Raster height, cover, overview[3];
+    Raster height, cover, overview[3], globalDEM, globalCover, cityDEM;
+    vector<QRectF> reliefWindows;
+    QHash<int, vector<int>> reliefCells;
+    int cityHeight(P lonLat, int fallback) const;
     QPainterPath border, regions, outline;
     static constexpr int n = 25600;
     static constexpr double west = 90400, north = 909600;
@@ -58,7 +63,8 @@ struct Terrain {
     Land land(P p, int step = 1) const;
     bool inside(P p) const;
     bool buildable(P p) const;
-    QImage render(QSize size, P origin, double mpp, double tilt, int layer, bool settled) const;
+    QImage render(QSize size, P origin, double mpp, double tilt, int layer, bool settled,
+                  bool continental = false, double eastScale = 1) const;
 };
 enum Kind {
     Inspect,
@@ -130,9 +136,23 @@ struct DistrictMap {
     DistrictMap();
     QString codeAt(P p) const;
 };
+struct UtilityState {
+    std::array<double, 5> demand{}, produced{}, sent{}, received{};
+    std::array<double, 4> plants{};
+    double generation = 0, temperature = 0, wind = 0, rain = 0, radiation = 0;
+};
+struct Conduit {
+    int project, a, b;
+    double km;
+    std::array<double, 5> flows{};
+};
+double utilityInstall(int mask, double metres);
 struct Town {
+    UtilityState utility;
     Jurisdiction gov{};
     QString name, province, code;
+    QString nation = "PL";
+    double coreResidents = 0, crossMoves = 0, imports = 0, shipments = 0;
     P pos;
     bool rural = false;
     double workforce = 1, delivery = 1;
@@ -157,6 +177,13 @@ struct Project {
     bool original = false, municipal = false;
     double served = 1, peak = 0;
     int service = 1, payer = 0;
+    int utilities = 0;
+    int departures = 0, priority = 0, speedLimit = 0, firstDeparture = 360;
+    QSet<int> skip;
+    int cruise() const;
+    int frequency() const;
+    double intensity() const;
+    double income = 0, passengerKm = 0, tonneKm = 0;
     housing::Counts unitStart{};
     int floors = 0;
     int storeys() const { return floors ? floors : housing::defaultFloors(scale); }
@@ -166,8 +193,16 @@ struct Project {
 struct Edge {
     int a, b, project;
     double km, load = 0, tons = 0;
+    int boarding = -1;
+};
+struct Movement {
+    int from, to;
+    double trips, goods;
+    int mode = Road;
 };
 struct FlowGraph {
+    vector<Movement> connections;
+    static vector<std::pair<double, int>> stops(const vector<Town> &, const Project &);
     vector<P> nodes;
     vector<Edge> edges;
     vector<vector<int>> adj;
@@ -179,7 +214,18 @@ struct World {
     vector<Town> towns;
     vector<Project> projects;
     FlowGraph graph;
-    bool settled = true, shared = false, replica = false;
+    SupplyChain supply;
+    vector<Conduit> distribution;
+    void buildConduits();
+    void utilities();
+    bool settled = true, shared = false, replica = false, continental = false;
+    const geo::Atlas *atlas = nullptr;
+    QHash<QString, int> districtByCode;
+    QHash<QString, int> capitals;
+    QString countryCode(P p) const;
+    QString countryName(QString code) const;
+    int nearCity(P p) const;
+    static constexpr int basePoland = 3203;
     int fixedTowns = 3203;
     QMap<QString, Area> foreign;
     QString municipalCode(P p) const;
@@ -189,6 +235,12 @@ struct World {
     bool restore(const QJsonObject &data, bool fromNetwork = false);
     int districtFor(int localId) const;
     int home = 0, month = 0, plan = 50;
+    QJsonObject nationalPlans;
+    int allocation(const QString &cc) const {
+        return continental ? nationalPlans.value(cc).toInt(plan) : plan;
+    }
+    int projectAllocation(const Project &p) const;
+    bool setAllocation(const QString &cc, int percent);
     DistrictMap districts;
     vector<Budget> budgets;
     QHash<QString, int> budgetIndex;
@@ -210,7 +262,7 @@ struct World {
     double materials = 500, pop = 0, change = 0, cargo = 0, passengers = 0, netAbroad = 0, invest = 0;
     vector<double> history;
     explicit World(const Terrain &m) : map(m) { reset(true); }
-    void reset(bool existing, bool network = false, bool client = false);
+    void reset(bool existing, bool network = false, bool client = false, bool expanded = false);
     int nearest(P pos, double limit = 1e9) const;
     int found(P pos);
     int find(QString name) const;
@@ -221,6 +273,8 @@ struct World {
     QString build(Project p, bool batch = false);
     bool erase(int i);
     bool move(int i, P pos);
+    QString configure(int index, const QJsonObject &changes);
+    double upgradeCost(int index, int tier) const;
     QJsonObject state() const;
     bool save(QString path) const;
     bool load(QString path);

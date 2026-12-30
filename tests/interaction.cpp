@@ -1,8 +1,11 @@
 #include "game.hpp"
 #include <QApplication>
+#include <QComboBox>
 #include <QDialog>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QTableWidget>
 #include <iostream>
 void Game::runTest() {
     pulse.stop();
@@ -276,4 +279,155 @@ void Game::runTest() {
         throw std::runtime_error("Host quick link failed");
     backToMenu();
     waitFor([&] { return guest.setup && !guest.room.active(); });
+
+    resize(1440, 900);
+    dimensions();
+    country();
+    notice.clear();
+    frame("map-choice");
+    click({535, 34});
+    if (!w.continental)
+        throw std::runtime_error("Continental selector");
+    frame("continents");
+    bool chose = false;
+    QTimer::singleShot(150, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto filter = dialog->findChild<QLineEdit *>();
+        auto list = dialog->findChild<QListWidget *>();
+        if (filter && list) {
+            filter->setText("Nowa Wieś");
+            bool separate = false;
+            QSet<QString> areas;
+            for (int i = 0; i < list->count(); i++) {
+                auto item = list->item(i);
+                if (item->data(Qt::UserRole + 1).toInt() >= 0 &&
+                    item->text().startsWith("Nowa Wieś   ·   Poland"))
+                    areas.insert(item->text());
+            }
+            separate = areas.size() > 5;
+            if (!separate) {
+                dialog->reject();
+                return;
+            }
+            filter->setText("Ulaanbaatar");
+            if (list->currentItem() && list->currentItem()->text().contains("Ulaanbaatar")) {
+                dialog->grab().save(out + "/place-picker.png");
+                for (auto button : dialog->findChildren<QPushButton *>())
+                    if (button->text() == "Local view") {
+                        chose = true;
+                        button->click();
+                        return;
+                    }
+            }
+        }
+        dialog->reject();
+    });
+    showAtlas();
+    frame("ulaanbaatar");
+    if (!chose || w.towns[selected].nation != "MN" || visibleCount < 5)
+        throw std::runtime_error("International location search or OSM geometry");
+    showSector();
+    frame("starting-square");
+    fitNation("FR");
+    frame("france");
+    auto town = w.find("Berlin");
+    if (town < 0)
+        throw std::runtime_error("Berlin missing");
+    focus(town, true);
+    savePath = "scratch/atlas-ui.json";
+    start(true);
+    agents = local = true;
+    notice.clear();
+    frame("berlin");
+    if (visibleCount < 50)
+        throw std::runtime_error("City detail missing");
+    auto pos = centre;
+    P mouse = anchor() + P(72, 40);
+    P beforeZoom = world(mouse);
+    zoom(mouse, .4);
+    if (geo::distance(beforeZoom, world(mouse)) > .04)
+        throw std::runtime_error("Zoom target drift");
+    centre = pos;
+    invalidate();
+    frame("street-view");
+    for (QString cc : {"EG", "TR", "GB"}) {
+        focus(w.capitals[cc], true);
+        frame("local-" + cc);
+    }
+    focus(w.find("Szczecin"), true);
+    frame("szczecin");
+    if (packPath.contains("3262") && visibleCount < 40)
+        throw std::runtime_error("Polish extension missing");
+    focus(w.find("Warszawa"), true);
+    frame("warsaw-detail");
+    for (int i = 0; i < 3; i++)
+        w.tick();
+    bool traded = false;
+    QTimer::singleShot(100, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto options = dialog->findChildren<QComboBox *>();
+        if (options.size() >= 2) {
+            options[1]->setCurrentIndex(1);
+            for (auto button : dialog->findChildren<QPushButton *>())
+                if (button->text() == "Set order") {
+                    button->click();
+                    traded = true;
+                }
+        }
+        dialog->grab().save(out + "/supply.png");
+        dialog->reject();
+    });
+    showTrade();
+    if (!traded || w.supply.countries.value("PL").order != 1)
+        throw std::runtime_error("Supply order");
+    save();
+    resume();
+    if (w.month != 3 || !w.continental || w.supply.countries.value("PL").order != 1)
+        throw std::runtime_error("Lost continental save state");
+
+    notice.clear();
+    pointer = {-10, -10};
+    focus(w.find("Warszawa"), true);
+    frame("poland-3d-input");
+    auto captureDialog = [&](QString tag) {
+        QTimer::singleShot(240, this, [tag, out] {
+            if (auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                dialog->grab().save(out + "/" + tag + ".png");
+                dialog->reject();
+            }
+        });
+    };
+    captureDialog("region-packs");
+    fetchProvince();
+    captureDialog("warsaw-flight");
+    showCity3D();
+    captureDialog("services");
+    showServices();
+    selectedProject = 2;
+    captureDialog("operations");
+    showRoute();
+    selectedProject = -1;
+    chooseTool(Road);
+    pattern = 2;
+    spacing = 100;
+    draft = {centre + P(-210, 110), centre + P(270, 110)};
+    pointer = screen(centre + P(250, -225));
+    frame("grid");
+    chooseTool(Inspect);
+    focus(w.find("Berlin"), true);
+    frame("berlin-local");
+    captureDialog("berlin-flight");
+    showCity3D();
+    chooseTool(Inspect);
+    country();
+    pointer = {-20, -20};
+    notice.clear();
+    frame("whole-atlas");
+    for (QString tag : {"region-packs", "warsaw-flight", "services", "operations", "berlin-flight"})
+        if (!QFile::exists(out + "/" + tag + ".png"))
+            throw std::runtime_error("Missing dialog");
 }

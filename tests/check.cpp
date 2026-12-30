@@ -36,7 +36,7 @@ int main() {
     std::cout << "National dwellings " << national.dwellings() << " buildings " << national.buildings
               << " floors " << national.floors << " capacity " << national.capacity() << " affected "
               << affected << std::endl;
-    CHECK(surveyed == 22 && national.dwellings() == 16162234 && national.buildings == 7102211);
+    CHECK(surveyed == 3203 && national.dwellings() == 16162234 && national.buildings == 7102211);
     CHECK(affected > 0 && affected < w.pop);
     for (auto &p : w.projects) {
         qInfo() << p.ref << length(p.line) << p.people << p.freight;

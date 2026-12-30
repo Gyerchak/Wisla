@@ -1,5 +1,7 @@
 # How a month works
 
+The [atlas guide](atlas.md) covers country-specific policies, real terrain and settlement sources, starting areas and international transport. The Polish demographic assumptions below apply to the GUS snapshot. Geographic and economic estimates abroad use the separate atlas model.
+
 ## National transport
 
 For the host and client split, see [Multiplayer](multiplayer.md).
@@ -12,7 +14,7 @@ Ferries require two endpoints near water. The player supplies the intervening sh
 
 ## People, production and public services
 
-The engine holds one record per city or rural unit plus player-founded places. Starting vital events and migration use the six-month GUS totals divided by six. Natural change scales with population. Movers leave according to district conditions. The same pool is allocated to receiving districts using prior arrivals, jobs, spare capacity and quality of life. International migration enters separately as a net flow, including a bootstrap for settlements with new housing. In multiplayer, the six additional city populations participate in the host network. There are no complete foreign economies. Historical rates are short-window estimates.
+The engine holds one record per city or rural unit plus player-founded places. Polish starting vital events and migration use the six-month GUS totals divided by six. Natural change scales with population. Movers leave according to district conditions. The same pool is allocated to receiving districts using prior arrivals, jobs, spare capacity and quality of life. International migration enters separately as a net flow, including a bootstrap for settlements with new housing. In multiplayer, the six additional city populations participate in the host network. There are no complete foreign economies. Historical rates are short-window estimates.
 
 [Housing and households](housing.md) describes the 2025 BDL stock mapped to the 2026 population districts, measured and estimated floors, household limits and occupancy. Local capacity changes with construction, relocation, private investment and demolition. Arrivals remain possible under pressure. The quality loss is weighted by the number of people sharing each overfilled home.
 
@@ -33,3 +35,10 @@ Tax revenue reflects employment, wages and activity. Transport links and public 
 The display loads only nearby kilometre cells. Housing and industry projects are national records even with agents off. The selected home limits traffic display to 6 km. At sufficiently close zoom, local travellers choose connected street ends, turn at junctions and wait at alternating approaches. Paths and traveller samples are rebuilt when the viewport changes. The sample is capped at 550 travellers, or 140 at low detail. Travellers do not own homes or independently change freight, money or migration. Switching views cannot create a second population.
 
 The game draws generalized street axes and footprints in an oblique projection. Known storey counts determine heights, with a fallback of two. Building style, glazing, tree placement and unknown heights are procedural. The screen does not reproduce an aerial photograph. Road and building tools do not enforce zoning law, parcel boundaries or clearance from every existing imported structure.
+
+
+## Production and utility exchanges
+
+[Food, timber and factory goods](../src/supply/README.md) share the existing route solver's freight capacity. A district can lose production to deficits, spoilage or a saturated service. Supplies move before household consumption and market settlement. National orders influence the dispatch queue. Export prices and public allocation affect market margins and the quantity of goods converted into construction materials. The international reserve and procurement market are shared.
+
+The five utility services flow along explicitly enabled roads and railways with separate capacities. Weather and installation type affect output. Map overlays retain the actual source geometry independently of the monthly resource model. [Street markings](../src/streets/README.md) are visual cues and the [3D viewer](../src/flyover/README.md) freezes the local scene at entry.

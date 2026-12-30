@@ -1,4 +1,5 @@
 #include "bootstrap.hpp"
+#include "engineering.hpp"
 #include "game.hpp"
 #include <QApplication>
 #include <QInputDialog>
@@ -18,11 +19,6 @@ Game::Game() {
     resize(1440, 900);
     dimensions();
     country();
-    QFile f("settlements/coverage.txt");
-    if (f.open(QIODevice::ReadOnly))
-        coverage = QString::fromUtf8(f.readAll()).trimmed().replace("\n", ", ");
-    else
-        coverage = "Warszawa, Kraków, Gdynia";
     for (auto v : readJson("transport/structures_exact.json").array()) {
         auto obj = v.toObject();
         auto key = obj["ref"].toString();
@@ -55,22 +51,57 @@ Game::Game() {
         }
     });
 #endif
+    liveCity.changed = [this] { invalidate(); };
+    liveCity.message = [this](QString note) { inform(note); };
+    neighbourhood.finished = [this](QString info) {
+        inform(info);
+        invalidate();
+    };
     initRoom();
     clock.start();
     connect(&pulse, &QTimer::timeout, this, [this] { tick(); });
     pulse.start(33);
 }
 void Game::readExtras() {
-    QDir dir("settlements/extra");
-    for (QString code : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-        if (!QRegularExpression("^[0-9]{4}$").match(code).hasMatch() || extraBuildings.contains(code))
+    lots.clear();
+    extraBuildings.clear();
+    extraStreets.clear();
+    packPath.clear();
+    countyBounds.clear();
+    for (auto it = w.districts.areas.cbegin(); it != w.districts.areas.cend(); ++it) {
+        auto code = it.key().left(4);
+        countyBounds[code] = countyBounds.value(code).united(it->bounds);
+    }
+    for (QString root : {"settlements/extra", "national/extra"}) {
+        QDir dir(root);
+        for (QString code : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
+            if (!countyBounds.contains(code) || packPath.contains(code))
+                continue;
+            auto path = root + "/" + code + "/";
+            if (QFile::exists(path + "buildings.tsv") && QFile::exists(path + "streets.tsv"))
+                packPath.insert(code, path);
+        }
+    }
+}
+void Game::loadVisible(R box) {
+    // Avoid holding hundreds of county files open. Pointers are valid through
+    // the current frame. The old pick list was cleared before evicting cells.
+    auto region = box.adjusted(-2600, -2600, 2600, 2600);
+    for (auto it = extraBuildings.begin(); it != extraBuildings.end();) {
+        if (!countyBounds.value(it->first).intersects(region)) {
+            extraStreets.erase(it->first);
+            it = extraBuildings.erase(it);
+        } else
+            ++it;
+    }
+    for (auto it = packPath.cbegin(); it != packPath.cend(); ++it) {
+        if (extraBuildings.contains(it.key()) || !countyBounds.value(it.key()).intersects(region))
             continue;
-        QString prefix = "extra/" + code + "/";
         try {
-            auto b = std::make_unique<CellStore>(prefix + "buildings");
-            auto st = std::make_unique<CellStore>(prefix + "streets");
-            extraBuildings.emplace(code, std::move(b));
-            extraStreets.emplace(code, std::move(st));
+            auto b = std::make_unique<CellStore>(it.value() + "buildings");
+            auto st = std::make_unique<CellStore>(it.value() + "streets");
+            extraBuildings.emplace(it.key(), std::move(b));
+            extraStreets.emplace(it.key(), std::move(st));
         } catch (const std::exception &e) {
             std::cerr << e.what() << '\n';
         }
@@ -87,6 +118,10 @@ void Game::importCounty() {
 #endif
 }
 void Game::openSearch() {
+    if (w.continental) {
+        showAtlas();
+        return;
+    }
     query.clear();
 #if defined(Q_OS_IOS) || defined(Q_OS_ANDROID)
     bool ok = false;
@@ -108,6 +143,13 @@ void Game::resizeEvent(QResizeEvent *) {
     invalidate();
 }
 void Game::country() {
+    showSectorFrame = false;
+    if (w.continental) {
+        centre = geo::project({79, 46});
+        mpp = std::max(15610000. / (W - (compact ? 128 : 460)), 8500000. / (H - 218));
+        invalidate();
+        return;
+    }
     if (room.active()) {
         centre = P(512000, 473000);
         mpp = std::max(739000. / (W - (compact ? 130 : 460)), 670000. / (H - 232));
@@ -128,6 +170,7 @@ void Game::focus(int i, bool close) {
         return;
     inspected.reset();
     selected = i;
+    site = -1;
     customSite = false;
     selectedProject = -1;
     search = false;
@@ -151,13 +194,14 @@ void Game::start(bool existing) {
             return;
         }
     }
-    if (w.settled != existing || w.month || w.projects.size() > 4 || w.towns.size() > 3203)
-        w.reset(existing);
+    if (w.settled != existing || w.month || w.projects.size() > 4 || w.towns.size() > size_t(w.fixedTowns))
+        w.reset(existing, false, false, w.continental);
     if (customSite)
         selected = w.found(custom);
     if (selected < 0 || selected >= int(w.towns.size()))
         selected = 0;
     w.home = selected;
+    showSectorFrame = false;
     fiscalTier = State;
     w.rebuild();
     setup = false;
@@ -198,7 +242,10 @@ void Game::resume() {
     selectedProject = -1;
     customSite = false;
     chooseTool(Inspect);
-    country();
+    if (w.continental)
+        pickSector(w.towns[selected].pos);
+    else
+        country();
     inform("Restored   ·   Space to run");
 }
 void Game::toggleLocal() {
@@ -212,10 +259,17 @@ void Game::toggleLocal() {
         fiscalTier = Local;
         if (!room.active())
             w.home = selected;
+        auto target = site;
         focus(w.home, true);
+        if (w.continental && target >= 0 && !room.active()) {
+            site = target;
+            centre = w.atlas->places[site].pos;
+            invalidate();
+        }
     }
 }
 void Game::chooseTool(int k) {
+    pattern = engineering::Single;
     rows = false;
     inspected.reset();
     dirty |= selectedProject >= 0;
@@ -244,8 +298,9 @@ void Game::chooseSpeed(int s) {
 }
 void Game::zoom(P mouse, double factor) {
     P a = world(mouse);
-    mpp = clamp(mpp * factor, .13, 1450.);
-    centre += a - world(mouse);
+    mpp = clamp(mpp * factor, .13, w.continental ? 36000. : 1450.);
+    for (int attempt = 0; attempt < (w.continental ? 4 : 1); ++attempt)
+        centre += a - world(mouse);
     invalidate();
 }
 void Game::tick() {
@@ -265,6 +320,10 @@ void Game::tick() {
                 w.tick();
             if (layer == 3)
                 dirty = true;
+            update();
+        }
+        if (!low && mpp >= 12 && showFleet && showRoutes) {
+            serviceClock += dt * .32 * std::sqrt(double(speed));
             update();
         }
         if (agents && local && mpp < 20) {
@@ -289,7 +348,7 @@ P Game::snapped(P p) const {
     P best = p;
     double limit = 12 * mpp;
     auto test = [&](P v) {
-        double d = dist(p, v);
+        double d = geo::distance(p, v);
         if (d < limit) {
             best = v;
             limit = d;
@@ -322,7 +381,7 @@ int Game::pick(P p, bool ownedOnly) const {
         if (ownedOnly && r.original)
             continue;
         auto test = [&](P v) {
-            if (double d = dist(p, v); d < limit) {
+            if (double d = geo::distance(p, v); d < limit) {
                 idx = j;
                 limit = d;
             }
@@ -364,10 +423,35 @@ void Game::finish() {
     if (!route(tool) || draft.size() < 2)
         return;
     auto p = preview(false);
+    if (pattern) {
+        if (pattern == engineering::Grid && p.line.size() < 3) {
+            inform("Choose the grid depth");
+            return;
+        }
+        QString problem;
+        if (room.active()) {
+            auto command = Session::construction(p);
+            command["shape"] = pattern;
+            command["spacing"] = spacing;
+            problem = post(command);
+        } else
+            problem = engineering::construct(w, p, pattern, spacing);
+        if (!problem.isEmpty()) {
+            inform(problem);
+            draft.removeLast();
+            return;
+        }
+        if (!room.guest())
+            inform("Route layout built");
+        draft.clear();
+        invalidate();
+        return;
+    }
     QString error = room.active() ? post(Session::construction(p)) : w.build(p);
     if (error.isEmpty()) {
         if (!room.guest())
-            inform("Built " + km(length(p.line)) + "   ·   zł " + QString::number(w.cost(p), 'f', 1) + " m");
+            inform("Built " + km(geo::length(p.line)) + "   ·   zł " + QString::number(w.cost(p), 'f', 1) +
+                   " m");
         draft.clear();
         invalidate();
     } else {
@@ -380,7 +464,7 @@ Line Game::rowSites(P end) const {
     if (draft.isEmpty())
         return sites;
     P a = draft.first();
-    double d = dist(end, a);
+    double d = geo::distance(end, a);
     int pieces = std::min(40, 1 + int(d / 32.));
     for (int i = 0; i < pieces; i++)
         sites << a + (end - a) * (i * 32. / std::max(1., d));
@@ -395,9 +479,16 @@ void Game::mapClick(P at) {
     P p = world(at);
     inspected.reset();
     if (setup || tool == Inspect) {
+        for (auto &hit : siteLabels)
+            if (hit.first.contains(at)) {
+                chooseSite(hit.second);
+                return;
+            }
         for (auto &[r, i] : labels)
             if (r.contains(at)) {
                 focus(i, false);
+                if (w.continental && setup)
+                    pickSector(w.towns[i].pos);
                 return;
             }
         if (!setup) {
@@ -418,14 +509,28 @@ void Game::mapClick(P at) {
             inform("Select a playable location");
             return;
         }
-        if (setup && terrain.buildable(p)) {
+        if (w.continental && mpp > 2000) {
+            auto code = w.countryCode(p);
+            int place = w.nearCity(p);
+            if (place >= 0)
+                focus(place, false);
+            if (code.isEmpty())
+                return;
+            if (mpp > 7000)
+                fitNation(code);
+            else
+                pickSector(p);
+            return;
+        }
+        if (setup && w.dryLand(p)) {
             custom = p;
             customSite = true;
-            selected = w.nearest(p);
+            selected = w.nearCity(p);
+            site = -1;
             invalidate();
             return;
         }
-        focus(w.nearest(p), false);
+        focus(w.nearCity(p), false);
         return;
     }
     if (route(tool)) {
@@ -433,7 +538,9 @@ void Game::mapClick(P at) {
         if (!draft.isEmpty() && dist(draft.last(), s) < 1)
             return;
         draft << s;
-        if ((!curve && !chain && draft.size() == 2) || (curve && draft.size() == 3))
+        if (pattern == engineering::Grid
+                ? draft.size() == 3
+                : ((!curve && !chain && draft.size() == 2) || (curve && draft.size() == 3)))
             finish();
     } else if (tool == Erase) {
         if (room.active()) {
@@ -631,7 +738,18 @@ void Game::keyPressEvent(QKeyEvent *e) {
         return;
     else if (k == Qt::Key_F) {
         openSearch();
-    } else if (k == Qt::Key_Home)
+    } else if (k == Qt::Key_F4) {
+        if (setup && !w.continental)
+            switchMap(true);
+        if (w.continental)
+            showAtlas();
+    } else if (k == Qt::Key_F6 && !setup)
+        showTrade();
+    else if (k == Qt::Key_F7)
+        showCity3D();
+    else if (k == Qt::Key_F8 && !setup)
+        showRoute();
+    else if (k == Qt::Key_Home)
         country();
     else if (k == Qt::Key_Plus || k == Qt::Key_Equal)
         zoom(anchor(), .6);
@@ -701,6 +819,7 @@ void Game::paintEvent(QPaintEvent *) {
     }
     p.drawImage(R(0, 0, W, H), background);
     drawTraffic(p);
+    drawOrders(p);
     overlay(p);
     hits.clear();
     hud(p);

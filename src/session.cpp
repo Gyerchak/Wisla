@@ -1,17 +1,15 @@
 #include "session.hpp"
+#include "engineering.hpp"
 #include <QtEndian>
 namespace {
-constexpr int protocol = 1, maxState = 8 * 1024 * 1024, maxCommand = 48 * 1024;
+constexpr int protocol = 2, maxState = 20 * 1024 * 1024, maxCommand = 48 * 1024;
 bool validRate(int rate) {
     return rate == 0 || rate == 1 || rate == 3 || rate == 8;
 }
 bool coordinates(const QJsonArray &pair) {
     if (pair.size() != 2)
         return false;
-    for (auto coordinate : pair)
-        if (!coordinate.isDouble() || !(coordinate.toDouble() >= 90400 && coordinate.toDouble() <= 909600))
-            return false;
-    return true;
+    return pair[0].isDouble() && pair[1].isDouble() && geo::within(P(pair[0].toDouble(), pair[1].toDouble()));
 }
 QByteArray frame(const QJsonObject &data) {
     auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
@@ -103,7 +101,7 @@ bool Session::open(QString name, QString code, quint16 port, bool populated, boo
         report(listener.errorString());
         return false;
     }
-    w.reset(populated, true);
+    w.reset(populated, true, false, w.continental);
     if (resume) {
         QJsonObject state;
         try {
@@ -112,7 +110,7 @@ bool Session::open(QString name, QString code, quint16 port, bool populated, boo
         }
         if (!w.restore(state)) {
             listener.close();
-            w.reset(populated);
+            w.reset(populated, false, false, w.continental);
             report("No compatible multiplayer save");
             return false;
         }
@@ -126,7 +124,7 @@ bool Session::open(QString name, QString code, quint16 port, bool populated, boo
     if (!claim(me, name, code)) {
         listener.close();
         checkpoints.clear();
-        w.reset(populated);
+        w.reset(populated, false, false, w.continental);
         report("Choose a municipality and a player name");
         return false;
     }
@@ -381,9 +379,11 @@ void Session::broadcast() {
             states[p.code] = checkpoints.value(p.code).state();
     }
     for (auto &t : w.towns)
-        demand.append(QJsonArray{t.access, t.activity, t.exported, t.workforce, t.delivery});
+        demand.append(QJsonArray{t.access, t.activity, t.exported, t.workforce, t.delivery, t.imports,
+                                 t.shipments, t.crossMoves});
     for (auto &p : w.projects)
-        loads.append(QJsonArray{p.people, p.freight, p.capacity, p.peak, p.served});
+        loads.append(QJsonArray{p.people, p.freight, p.capacity, p.peak, p.served, p.income, p.passengerKm,
+                                p.tonneKm});
     auto data = w.state();
     data["served"] = demand;
     data["load"] = loads;
@@ -415,7 +415,7 @@ bool Session::acceptSnapshot(const QJsonObject &obj) {
         return false;
     bool first = mode == Joining;
     if (first)
-        w.reset(data["existing"].toBool(), true, true);
+        w.reset(data["existing"].toBool(), true, true, data["continental"].toBool());
     if (!w.restore(data, true))
         return false;
     QMap<QString, Player> next;
@@ -508,7 +508,7 @@ QString Session::apply(const QJsonObject &o, const Player &actor, bool master) {
             (route(p.kind) ? (row || points.size() < 2) : (!row && points.size() != 1)))
             return "Invalid project";
         if (w.projects.size() + size_t(row ? points.size() : 1) > 2400 ||
-            w.towns.size() + size_t(row ? points.size() : 1) > 8000)
+            w.towns.size() + size_t(row ? points.size() : 1) > 15000)
             return "Room project limit reached";
         for (auto point : points)
             if (!coordinates(point.toArray()))
@@ -517,8 +517,20 @@ QString Session::apply(const QJsonObject &o, const Player &actor, bool master) {
         for (P pt : path)
             if ((!master || !route(p.kind)) && !inside(pt))
                 return denied;
+        int shape = o["shape"].toInt(0);
+        if (shape) {
+            if (row || shape < 1 || shape > 3 || !route(p.kind))
+                return denied;
+            p.line = path;
+            QString issue = engineering::construct(w, p, shape, o["spacing"].toDouble(0), master ? -1 : id);
+            if (issue.isEmpty()) {
+                ++revision;
+                changed();
+            }
+            return issue;
+        }
         if (route(p.kind)) {
-            if (length(path) > 1200000)
+            if (geo::length(path) > (w.continental ? 24000000 : 1200000))
                 return "Route too long";
             p.line = path;
             const int payer = w.payerFor(p);
@@ -528,17 +540,28 @@ QString Session::apply(const QJsonObject &o, const Player &actor, bool master) {
                 if (p.kind != Road || p.scale == 3)
                     return denied;
                 // Check the entire polyline, including concavities and enclaves.
-                auto area = w.foreign.contains(actor.code)
-                                ? w.foreign.constFind(actor.code).value().boundary
-                                : w.districts.areas.constFind(actor.code).value().boundary;
-                QPainterPath centre;
-                centre.moveTo(path.first());
-                for (int i = 1; i < path.size(); ++i)
-                    centre.lineTo(path[i]);
-                QPainterPathStroker band;
-                band.setWidth(.5);
-                if (!area.contains(band.createStroke(centre)))
-                    return denied;
+                if (w.continental && w.atlas->hubIndex.contains(actor.code)) {
+                    for (int i = 1; i < path.size(); ++i) {
+                        auto a = path[i - 1], b = path[i];
+                        int steps = std::max(1, int(std::ceil(geo::distance(a, b) / 500.)));
+                        for (int j = 1; j < steps; j++)
+                            if (!inside(a + (b - a) * j / steps))
+                                return denied;
+                    }
+                } else {
+                    const auto &shapes = w.foreign.contains(actor.code) ? w.foreign : w.districts.areas;
+                    auto area = shapes.constFind(actor.code);
+                    if (area == shapes.cend())
+                        return denied;
+                    QPainterPath centre;
+                    centre.moveTo(path.first());
+                    for (int i = 1; i < path.size(); ++i)
+                        centre.lineTo(path[i]);
+                    QPainterPathStroker band;
+                    band.setWidth(.5);
+                    if (!area->boundary.contains(band.createStroke(centre)))
+                        return denied;
+                }
             }
         }
         // Keep shared snapshots and host frame times bounded independently of batch size.
@@ -581,24 +604,32 @@ QString Session::apply(const QJsonObject &o, const Player &actor, bool master) {
         else
             b.spending = value;
         w.assess();
-    } else if (action == "plan") {
-        if (!master || value < 0 || value > 100)
+    } else if (action == "supply") {
+        const auto cc = o["code"].toString();
+        if (!master || !w.capitals.contains(cc) || !w.supply.setOrder(cc, value))
             return denied;
-        w.plan = value;
+    } else if (action == "plan") {
+        if (!master || !w.setAllocation(o["code"].toString(), value))
+            return denied;
     } else if (action == "grant") {
         int recipient = w.budgetIndex.value(o["code"].toString(), -1);
         if (!master || value < 1 || value > 500)
             return denied;
         if (!w.grant(recipient, value))
             return "Parent has insufficient funds";
-    } else if (action == "move" || action == "erase" || action == "service") {
+    } else if (action == "move" || action == "erase" || action == "service" || action == "operations") {
         int index = o["index"].toInt(-1);
         if (o["revision"].toInteger(-1) != revision)
             return "The map changed. Select the project again";
         if (index < 0 || index >= int(w.projects.size()) || !owns(w.projects[index].payer))
             return denied;
         auto &p = w.projects[index];
-        if (action == "move") {
+        if (action == "operations") {
+            auto error = w.configure(index, o["settings"].toObject());
+            if (!error.isEmpty())
+                return error;
+            geometryChanged = true;
+        } else if (action == "move") {
             auto point = o["point"].toArray();
             if (!coordinates(point))
                 return "Invalid position";

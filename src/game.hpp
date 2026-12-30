@@ -1,5 +1,7 @@
 #pragma once
+#include "neighbourhood/store.hpp"
 #include "session.hpp"
+#include "vectorcity/store.hpp"
 #include "world.hpp"
 #include <QtGui/QPainter>
 #include <QtWidgets/QWidget>
@@ -12,6 +14,7 @@ struct Feature {
     Line foot;
     vector<Line> holes;
     int floors = 0, use = 0;
+    QString osm;
     double width = 0;
     QString name;
     R bounds;
@@ -69,6 +72,43 @@ struct Game : QWidget {
     void roomBar(QPainter &);
     bool setPolicy(QString action, int id, int value);
     QString post(QJsonObject action);
+    NeighbourhoodStore neighbourhood;
+    VectorCity liveCity;
+    void toggleStreaming();
+    void drawWater(QPainter &, const QTransform &);
+    bool showWater = true;
+    vector<Feature> streetCells, buildingCells;
+    QHash<QString, QString> packPath;
+    QHash<QString, R> countyBounds;
+    void loadVisible(R box);
+    void importNeighbourhood();
+    void fetchProvince();
+    void switchMap(bool extended);
+    void showAtlas();
+    void showTrade();
+    void showRoute();
+    void showServices();
+    void showCity3D();
+    std::pair<vector<const Feature *>, vector<const Feature *>> loadGeometry(R, double);
+    void routeTools(QPainter &, P origin);
+    void drawOrders(QPainter &);
+    int pattern = 0;
+    double spacing = 32, serviceClock = 0;
+    bool showFleet = true;
+    void fitNation(QString code);
+    void pickSector(P where);
+    void showSector();
+    void drawBorders(QPainter &, const QTransform &);
+    void atlasLabels(QPainter &, vector<R> &);
+    void geographicTools(QPainter &);
+    void chooseSite(int);
+    int sectorKm = 500;
+    int site = -1;
+    bool showSectorFrame = false;
+    vector<std::pair<R, int>> siteLabels;
+    double eastScale() const;
+    mutable double lastMpp = -1, lastScale = 1;
+    mutable P scaleAt{};
     CellStore buildings{"buildings"}, streets{"streets"};
     QHash<QString, vector<Structure>> structures;
     std::map<QString, std::unique_ptr<CellStore>> extraBuildings, extraStreets;
@@ -118,7 +158,7 @@ struct Game : QWidget {
     double mpp = 1050, ui = 1, W = 1280, H = 780, simTime = 0;
     P centre = {516000, 454000}, pointer = {-200, -200}, pressAt, prior, custom;
     bool customSite = false;
-    QString notice, query, coverage;
+    QString notice, query;
     Line draft;
     vector<Hit> hits;
     vector<TrafficPath> paths;
@@ -148,8 +188,12 @@ struct Game : QWidget {
     }
     double tilt() const { return tilted ? 1. - .39 * clamp((8. - mpp) / 6., 0., 1.) : 1.; }
     P anchor() const { return {W * .5 + (compact ? 0 : 161), H * .5 + (setup ? 25 : 0)}; }
-    P screen(P p) const { return anchor() + P(p.x() - centre.x(), (centre.y() - p.y()) * tilt()) / mpp; }
-    P world(P p) const { return centre + P(p.x() - anchor().x(), (anchor().y() - p.y()) / tilt()) * mpp; }
+    P screen(P p) const {
+        return anchor() + P((p.x() - centre.x()) * eastScale(), (centre.y() - p.y()) * tilt()) / mpp;
+    }
+    P world(P p) const {
+        return centre + P((p.x() - anchor().x()) / eastScale(), (anchor().y() - p.y()) / tilt()) * mpp;
+    }
     R bounds() const { return R(world({0, H}), world({W, 0})).normalized(); }
     P snapped(P p) const;
     int pick(P p, bool ownedOnly = false) const;

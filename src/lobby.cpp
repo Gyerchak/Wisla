@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "sheet.hpp"
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
@@ -15,60 +16,6 @@
 
 using namespace paint;
 namespace {
-struct Sheet : QDialog {
-    QVBoxLayout *body;
-    explicit Sheet(QWidget *parent, QString title) : QDialog(parent) {
-        setWindowTitle("Wisła  /  " + title);
-        resize(std::min(730, parent->width() - 20), std::min(670, parent->height() - 30));
-        setStyleSheet(R"(
-        QWidget {background:#f5f6ef;color:#122733;font:14px "Noto Sans";}
-        QLabel#title {font-size:24px;font-weight:700;}
-        QLabel#note {font-size:12px;color:#52666c;}
-        QLabel#metric {background:#122733;color:#affaDA;border-radius:8px;padding:12px;font-weight:600;}
-        QLabel#error {color:#963d29;font-weight:600;}
-        QLineEdit,QComboBox,QSpinBox,QListWidget {background:white;color:#142d37;border:1px solid #cad7d1;border-radius:6px;padding:6px;selection-background-color:#1b7563;selection-color:white;}
-        QListWidget::item {padding:5px 8px;}
-        QListWidget::item:selected {background:#16715e;color:white;}
-        QPushButton {border:none;background:#dfe9e2;color:#123442;font-weight:600;border-radius:8px;padding:10px 13px;}
-        QPushButton:hover {background:#a5e3c9;}
-        QPushButton#primary {background:#136d5e;color:white;}
-        QPushButton#primary:hover {background:#195949;}
-        QPushButton:disabled {background:#e2e7e2;color:#73837b;}
-        QPushButton#exit {color:#973b2f;background:#f4ddd3;}
-        )");
-        auto layout = new QVBoxLayout(this);
-        auto scroll = new QScrollArea;
-        scroll->setWidgetResizable(true);
-        scroll->setFrameShape(QFrame::NoFrame);
-        auto pane = new QWidget;
-        scroll->setWidget(pane);
-        layout->addWidget(scroll);
-        body = new QVBoxLayout(pane);
-        body->setContentsMargins(15, 9, 15, 12);
-        body->setSpacing(10);
-        label(title, "title");
-    }
-    QLabel *label(QString content, QString name = "note") {
-        auto l = new QLabel(content);
-        l->setTextFormat(Qt::PlainText);
-        l->setObjectName(name);
-        l->setWordWrap(true);
-        body->addWidget(l);
-        return l;
-    }
-    QHBoxLayout *row() {
-        auto row = new QHBoxLayout;
-        body->addLayout(row);
-        return row;
-    }
-    QPushButton *button(QHBoxLayout *row, QString label, QString name = {}) {
-        auto b = new QPushButton(label);
-        b->setAutoDefault(false);
-        b->setObjectName(name);
-        row->addWidget(b);
-        return b;
-    }
-};
 QString addressList() {
     QStringList addresses;
     for (const auto &ip : QNetworkInterface::allAddresses())
@@ -91,7 +38,8 @@ void Game::showMyCity() {
 }
 void Game::backToMenu() {
     room.stop();
-    w.reset(true);
+    w.reset(true, false, false, w.continental);
+    site = -1;
     selected = 0;
     setup = true;
     selectedProject = -1;
@@ -188,7 +136,13 @@ void Game::lobby() {
     auto note = d.label("", "metric");
     auto filters = d.row();
     auto countries = new QComboBox;
-    countries->addItems({"All countries", "Poland", "Czechia", "Germany", "Slovakia"});
+    if (w.continental) {
+        QStringList names = w.atlas->names.values();
+        names.sort();
+        countries->addItem("All countries");
+        countries->addItems(names);
+    } else
+        countries->addItems({"All countries", "Poland", "Czechia", "Germany", "Slovakia"});
     auto filter = new QLineEdit;
     filter->setPlaceholderText("Filter municipalities");
     filters->addWidget(countries);
@@ -209,11 +163,13 @@ void Game::lobby() {
     };
     for (auto &b : w.budgets)
         if (b.tier == Local)
-            addArea(b.code, b.name, "Poland", w.budgets[b.parent].name);
-    for (auto entry : readJson(":/international/cities.json").array()) {
-        auto o = entry.toObject();
-        addArea(o["code"].toString(), o["name"].toString(), o["country"].toString(), {});
-    }
+            addArea(b.code, b.name, b.code.contains("-") ? w.countryName(b.code.left(2)) : QString("Poland"),
+                    w.budgets[b.parent].name);
+    if (!w.continental)
+        for (auto entry : readJson(":/international/cities.json").array()) {
+            auto o = entry.toObject();
+            addArea(o["code"].toString(), o["name"].toString(), o["country"].toString(), {});
+        }
     list->sortItems();
     list->scrollToItem(list->currentItem());
     auto updateFilter = [&] {
@@ -420,13 +376,16 @@ void Game::roomPanel() {
                 route.line << w.towns[room.players.value(box->currentData().toString()).town].pos;
             link->setText("Build · zł " + num(w.cost(route)) + " m");
             status->setText((w.international(route) ? QString("International") : QString("Intercity")) +
-                            "   /   " + km(length(route.line)) + "   /   " +
+                            "   /   " + km(geo::length(route.line)) + "   /   " +
                             w.budgets[w.payerFor(route)].name);
         };
-        auto refreshLink = [&, from, to, quote] {
-            if (room.active() && (from->count() != room.players.size() ||
-                                  !room.players.contains(from->currentData().toString()) ||
-                                  !room.players.contains(to->currentData().toString())))
+        auto refreshLink = [&, from, quote] {
+            if (!room.active())
+                return;
+            bool changed = from->count() != room.players.size();
+            for (int i = 0; !changed && i < from->count(); ++i)
+                changed = !room.players.contains(from->itemData(i).toString());
+            if (changed)
                 quote();
         };
         quote();
@@ -494,5 +453,16 @@ void Game::roomBar(QPainter &p) {
              .arg(w.towns[room.me.town].name)
              .arg(num(room.city.commuteMinutes)),
          13, mint, 650);
+    if (w.continental && local && w.atlas->hubIndex.contains(room.me.code)) {
+        const auto code = w.municipalCode(world(pointer));
+        const bool mine = room.me.code == code;
+        const auto district = w.budgetIndex.value(code, -1);
+        const auto name = district >= 0 ? w.budgets[district].name : QString("No district");
+        R area(x, y + 43, 325, 31);
+        box(p, area, ink, 8);
+        text(p, area.adjusted(12, 0, -12, 0),
+             (mine ? QString("Your local area   /   ") : QString("Outside your area   /   ")) + name, 12,
+             mine ? mint : gold, 650);
+    }
     hit(b, [this] { roomPanel(); }, "Players, local simulation and host controls");
 }

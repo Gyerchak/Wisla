@@ -1,0 +1,37 @@
+{
+  "name": "Continents-2026.1.wmap",
+  "files": [
+    {
+      "path": "landscape/relief.grid",
+      "size": 128044800,
+      "sha256": "35ecff92898ab65d17bc2f4db42dae6e8ab36da2afd02bcecf5861c393001fce"
+    },
+    {
+      "path": "landscape/land.grid",
+      "size": 64022400,
+      "sha256": "4184dc6e193ed9b68b793c3841c1ab0fb428bb6c5cd5fe4fedc98235c154358e"
+    },
+    {
+      "path": "landscape/centres.json",
+      "size": 337537,
+      "sha256": "b6bb44031e20032a46ee5e146c2f414bdc943dd0761a52cbca590948f93943e8"
+    },
+    {
+      "path": "landscape/centres.grid",
+      "size": 618528768,
+      "sha256": "924e690a609dd60af104eec1bd9c44ec10d1a8c1708994ab42f1b28f0bd4afa1"
+    },
+    {
+      "path": "landscape/README.md",
+      "size": 3597,
+      "sha256": "5c9b26f08036f777f679c021fea3636408b421ddccb0c967e3d5190f41a5a71d"
+    },
+    {
+      "path": "geography/License-COPDEM-30.pdf",
+      "size": 113786,
+      "sha256": "9cd37d37ea654bbcaf0a2e059e6a3a5b5f76072824d8dd860ccf274ada8951bd"
+    }
+  ],
+  "bytes": 262351529,
+  "sha256": "0119a2548dd043a3775964ded3677e11d58997255776cc94f8d2be7794e44921"
+}

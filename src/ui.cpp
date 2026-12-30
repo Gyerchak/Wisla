@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include <QApplication>
+#include <QDesktopServices>
 #include <QMouseEvent>
 #include <iostream>
 using namespace paint;
@@ -293,24 +294,42 @@ void Game::intro(QPainter &p) {
     R r(x, y, 326, 550);
     hit(r);
     card(p, r, paper);
-    tag(p, {x + 22, y + 17, 205, 20}, "01   /   POLAND", teal);
-    box(p, {x + 269, y + 20, 32, 10}, white, 1, line);
-    box(p, {x + 269, y + 29, 32, 9}, Color("#d34251"), 1);
+    tag(p, {x + 22, y + 17, 221, 20},
+        w.continental ? ("02   /   " + w.countryName(w.towns[selected].nation).toUpper())
+                      : QString("01   /   POLAND"),
+        teal);
+    if (w.continental)
+        icon(p, IMap, {x + 284, y + 30}, 24, teal);
+    else {
+        box(p, {x + 269, y + 20, 32, 10}, white, 1, line);
+        box(p, {x + 269, y + 29, 32, 9}, Color("#d34251"), 1);
+    }
     text(p, {x + 21, y + 42, 292, 40}, "Choose your start", 26, ink, 740);
-    text(p, {x + 22, y + 84, 286, 23}, "Select a city or click the map.", 14, muted);
+    text(p, {x + 22, y + 84, 286, 23},
+         w.continental ? "Select a country, square and site." : "Select a city or click the map.", 14, muted);
     R searchBox(x + 21, y + 120, 284, 40);
     box(p, searchBox, white, 9, line);
     icon(p, ISearch, {x + 42, y + 140}, 17, muted);
-    text(p, searchBox.adjusted(38, 0, -32, 0), "Find a place", 14, muted);
+    text(p, searchBox.adjusted(38, 0, -32, 0), w.continental ? "Browse countries and places" : "Find a place",
+         14, muted);
     tag(p, {x + 281, y + 130, 20, 20}, "F");
     hit(searchBox, [this] { openSearch(); });
     auto &t = w.towns[selected];
     tag(p, {x + 22, y + 177, 285, 18},
         customSite ? "CUSTOM SITE   /   NEAR " + t.name.toUpper() : t.province.toUpper());
-    text(p, {x + 21, y + 198, 274, 35}, customSite ? "New settlement" : t.name, 23, ink, 720);
-    auto a = customSite ? custom : t.pos;
+    text(p, {x + 21, y + 198, 274, 35},
+         customSite  ? "New settlement"
+         : site >= 0 ? w.atlas->places[site].name
+                     : t.name,
+         23, ink, 720);
+    auto a = customSite ? custom : site >= 0 ? w.atlas->places[site].pos : t.pos;
     icon(p, IPeople, {x + 31, y + 250}, 17, teal);
-    text(p, {x + 46, y + 237, 116, 26}, num(customSite ? 0 : t.pop), 14, ink, 650);
+    text(p, {x + 46, y + 237, 116, 26},
+         customSite  ? QString("0")
+         : site >= 0 ? (w.atlas->places[site].people && w.settled ? compactNum(w.atlas->places[site].people)
+                                                                  : QString("Locality"))
+                     : compactNum(t.pop),
+         14, ink, 650);
     icon(p, IEmpty, {x + 180, y + 250}, 18, teal);
     text(p, {x + 195, y + 237, 112, 26}, num(terrain.land(a).z) + " m ASL", 14, ink, 650);
     rule(p, x + 22, y + 276, 282);
@@ -320,13 +339,17 @@ void Game::intro(QPainter &p) {
         bool on = w.settled == (k == 0);
         box(p, b, on ? Color("#def2e7") : white, 10, on ? teal : line);
         icon(p, k ? int(IEmpty) : int(Office), {b.x() + 24, b.center().y()}, 23, on ? teal : muted);
-        text(p, b.adjusted(47, 7, -24, -29), k ? "Empty country" : "Populated country", 14, ink, 700);
-        text(p, b.adjusted(47, 29, -10, -6), k ? "Starter routes only" : "GUS · June 2026", 12, muted);
+        text(p, b.adjusted(47, 7, -24, -29), k ? "Empty map" : "Populated map", 14, ink, 700);
+        text(p, b.adjusted(47, 29, -10, -6),
+             k               ? "Starter routes only"
+             : w.continental ? "GUS · World Bank · GeoNames"
+                             : "GUS · June 2026",
+             12, muted);
         if (on)
             icon(p, ICheck, {b.right() - 21, b.center().y()}, 16, teal);
         hit(b, [this, k] {
             if (w.settled != (k == 0)) {
-                w.reset(k == 0);
+                w.reset(k == 0, false, false, w.continental);
                 invalidate();
             }
         });
@@ -368,7 +391,9 @@ void Game::panel(QPainter &p) {
         double size = area(b.foot);
         for (auto &hole : b.holes)
             size -= area(hole);
-        tag(p, {x + 20, y + 16, 290, 24}, "BDOT10k   /   FOOTPRINT", teal);
+        size *= geo::scaleX(b.bounds.center());
+        tag(p, {x + 20, y + 16, 290, 24},
+            b.osm.isEmpty() ? "BDOT10k   /   FOOTPRINT" : "OPENSTREETMAP   /   FOOTPRINT", teal);
         QString use =
             QMap<int, QString>{{110, "Residential"}, {101, "Industrial"}, {103, "Retail"}, {105, "Office"}}
                 .value(b.use, "Building");
@@ -389,8 +414,10 @@ void Game::panel(QPainter &p) {
         text(p, {x + 23, y + 276, 285, 30}, "Footprint      " + num(size) + " m²", 16, ink, 670);
         text(p, {x + 23, y + 310, 285, 30},
              "Storeys         " + (b.floors ? num(b.floors) : QString("Unknown")), 15, ink);
-        text(p, {x + 23, y + 346, 285, 30}, "KŚT code      " + (b.use ? num(b.use) : QString("Unknown")), 15,
-             ink);
+        text(p, {x + 23, y + 346, 285, 30},
+             b.osm.isEmpty() ? ("KŚT code      " + (b.use ? num(b.use) : QString("Unknown")))
+                             : "OSM use        " + b.osm,
+             15, ink);
         if (b.use == 110) {
             auto plan = housing::surveyed(b.style(), b.levels(), size);
             auto code = w.districts.codeAt(b.bounds.center());
@@ -445,6 +472,10 @@ void Game::panel(QPainter &p) {
             {left, y + 130, 285, 30},
             [this] {
                 int id = w.projects[selectedProject].payer;
+                if (w.continental && id == 0) {
+                    showTrade();
+                    return;
+                }
                 int tier = w.budgets[id].tier;
                 if (w.towns[selected].gov[tier] != id) {
                     for (int i = 0; i < int(w.towns.size()); ++i)
@@ -457,14 +488,17 @@ void Game::panel(QPainter &p) {
             },
             "View the paying government");
         if (route(pr.kind)) {
-            row(165, w.international(pr) ? "International route" : "Length", km(length(pr.line)));
+            row(165, w.international(pr) ? "International route" : "Length", km(geo::length(pr.line)));
             row(198, "Peak trips / day", num(pr.people));
             row(231, "Peak tonnes / day", num(pr.freight));
             row(264, "Daily capacity", num(pr.capacity));
             double ratio = pr.peak;
             row(304, "Load", percent(ratio), ratio >= 1 ? Color("#b14633") : teal);
             meter(p, {left, y + 337, 285, 7}, ratio, ratio >= 1 ? Color("#b14633") : teal);
-            text(p, {left, y + 349, 285, 20}, "Service level   /   operating cost", 12, muted);
+            btn(
+                p, {left, y + 346, 285, 25},
+                pr.kind == Road ? "Road settings  /  upgrade   ·   F8" : "Timetable  /  stops   ·   F8",
+                [this] { showRoute(); }, true);
             for (int i = 0; i < 3; i++)
                 btn(
                     p, {left + 96 * i, y + 375, 92, 32}, QStringList{"Lean", "Normal", "Boost"}[i],
@@ -537,7 +571,8 @@ void Game::panel(QPainter &p) {
         });
     }
     if (tab == 0) {
-        tag(p, {left, y + 132, 148, 19}, "RESIDENTS");
+        tag(p, {left, y + 132, 254, 19},
+            w.continental && t.nation != "PL" ? "CATCHMENT RESIDENTS" : "RESIDENTS");
         text(p, {left, y + 149, 202, 40}, num(t.pop), 27, ink, 740);
         text(p, {left + 180, y + 152, 104, 30}, signedNum(t.change) + " / mo", 12,
              t.change < 0 ? Color("#b55336") : teal, 650, right);
@@ -563,7 +598,9 @@ void Game::panel(QPainter &p) {
         }
         row(327, "Water level / quality", percent(t.stock) + "  /  " + percent(t.quality));
         row(355, "Cropland / trees", percent(t.crop) + "  /  " + percent(t.trees));
-        row(381, "Network access", percent(t.access));
+        btn(
+            p, {left, y + 379, 285, 32}, "Plants, pipes and weather", [this] { showServices(); }, true,
+            Power);
     } else {
         const auto &budget = w.budgets[accountId()];
         for (int i = 0; i < 4; i++) {
@@ -663,7 +700,7 @@ void Game::toolbox(QPainter &p) {
     sample.scale = scale;
     sample.style = style;
     sample.floors = floors;
-    sample.line = {{0, 0}, {1000, 0}};
+    sample.line = {{500000, 460000}, {501000, 460000}};
     text(p, {bx + 126, by + 10, 154, 25},
          "zł " + QString::number(w.cost(sample), 'f', 1) + " m" + (route(tool) ? " / km" : ""), 13, teal,
          660);
@@ -688,19 +725,29 @@ void Game::toolbox(QPainter &p) {
     } else
         for (int k = 0; k < 3; k++)
             btn(
-                p, {bx + 292 + k * 96, by + 9, 92, 29}, levels[k], [this, k] { scale = k + 1; },
+                p, {bx + 292 + k * 96, by + 9, 92, 29}, levels[k],
+                [this, k] {
+                    scale = k + 1;
+                    if (pattern == 2 && scale == 3) {
+                        pattern = 0;
+                        draft.clear();
+                    }
+                },
                 scale == k + 1);
     btn(p, {bx + 642, by + 9, 32, 29}, "", [this] { chooseTool(Inspect); }, false, IClose);
     if (route(tool)) {
+        routeTools(p, {bx, by - 53});
         for (int k = 0; k < 3; k++) {
             btn(
                 p, {bx + 16 + k * 88, by + 49, 84, 31}, titles[0][k],
                 [this, k] {
+                    if (pattern >= 2)
+                        pattern = 0;
                     curve = k == 1;
                     chain = k == 2;
                     draft.clear();
                 },
-                (k == 0 && !curve && !chain) || (k == 1 && curve) || (k == 2 && chain));
+                (k == 0 && !curve && !chain && pattern < 2) || (k == 1 && curve) || (k == 2 && chain));
             if (tool != Ship)
                 btn(
                     p, {bx + 292 + k * 96, by + 49, 92, 31}, titles[2][k], [this, k] { style = k; },
@@ -708,9 +755,11 @@ void Game::toolbox(QPainter &p) {
         }
         btn(p, {bx + 587, by + 49, 86, 31}, "Snap", [this] { snap = !snap; }, snap);
         text(p, {bx + 17, by + 94, 445, 29},
-             curve   ? "Start, control point, end"
-             : chain ? "Add points. Enter to build."
-                     : "Click the start and end. Right-click cancels.",
+             pattern == 2   ? "Start → baseline end → perpendicular depth"
+             : pattern == 3 ? "Choose endpoints. Survey seeks a gentler grade."
+             : curve        ? "Start, control point, end"
+             : chain        ? "Add points. Enter to build."
+                            : "Click the start and end. Right-click cancels.",
              13, muted);
         btn(p, {bx + 472, by + 93, 99, 32}, "Undo", [this] {
             if (!draft.isEmpty())
@@ -750,6 +799,11 @@ void Game::toolbox(QPainter &p) {
                 tool == Housing ? num(plan.dwellings()) + " homes   ·   " + num(plan.capacity()) + " places"
                                 : QString());
         }
+    } else if (tool == Power) {
+        for (int i = 0; i < 4; i++)
+            btn(
+                p, {bx + 16 + 165 * i, by + 50, 159, 36}, QStringList{"Gas", "Wind", "Solar", "Hydro"}[i],
+                [this, i] { style = i; }, style == i);
     } else
         text(p, {bx + 17, by + 50, 630, 35}, QString(items[tool].help) + "    /    Click a site to build", 14,
              muted, 550);
@@ -764,7 +818,10 @@ void Game::viewTools(QPainter &p) {
         hit(b, a, tip);
     };
     darkButton(y, ILayers, "Map layers", [this] { category = category == 1 ? 0 : 1; }, showMenu);
-    darkButton(y + 51, IMap, room.active() ? "Fit network  ·  Home" : "Fit Poland  ·  Home",
+    darkButton(y + 51, IMap,
+               w.continental   ? "Fit atlas  ·  Home"
+               : room.active() ? "Fit network  ·  Home"
+                               : "Fit Poland  ·  Home",
                [this] { country(); });
     darkButton(y + 102, IPlus, "Zoom in", [this] { zoom(anchor(), .58); });
     darkButton(y + 153, IMinus, "Zoom out", [this] { zoom(anchor(), 1 / .58); });
@@ -784,7 +841,7 @@ void Game::viewTools(QPainter &p) {
             },
             compact);
     if (showMenu) {
-        R r(x - 224, y, 213, 362);
+        R r(x - 224, y, 213, 437);
         card(p, r, paper);
         hit(r);
         tag(p, r.adjusted(16, 12, -10, -325), "MAP LAYERS");
@@ -797,18 +854,19 @@ void Game::viewTools(QPainter &p) {
                     invalidate();
                 },
                 i == layer);
-        bool *opts[] = {&showRegions, &showRoutes, &showNames, &low};
-        for (int i = 0; i < 4; i++)
+        bool *opts[] = {&showRegions, &showRoutes, &showNames, &low, &showFleet, &showWater};
+        for (int i = 0; i < 6; i++)
             btn(
                 p, {r.x() + 13, y + 201 + i * 37, 187, 32},
-                QStringList{"Regions", "Starter routes", "Place names", "Low detail"}[i],
+                QStringList{"Regions", "Starter routes", "Place names", "Low detail", "Moving services",
+                            "Rivers & lakes"}[i],
                 [this, v = opts[i]] {
                     *v = !*v;
                     invalidate();
                 },
                 *opts[i], *opts[i] ? ICheck : -1);
     }
-    if (setup && showRoutes) {
+    if (setup && showRoutes && (!w.continental || (geo::polishGrid(centre) && mpp < 1500))) {
         R legendBox(W / 2 - 59, H - 77, 414, 43);
         box(p, legendBox, ink, 11);
         hit(legendBox);
@@ -821,15 +879,21 @@ void Game::viewTools(QPainter &p) {
             v *= factor;
             break;
         }
-    double sy = setup ? H - 53 : tool == Inspect ? H - 147 : H - 297, sw = v / mpp;
+    double sy = setup ? H - 53 : tool == Inspect ? H - 147 : H - 348, sw = v / mpp;
     R scaleR(W - 184, sy - 19, 160, 40);
     box(p, scaleR, Color(10, 30, 40, 208), 8);
     p.setPen(QPen(white, 1.8));
     p.drawPolyline(Line{{W - 171, sy}, {W - 171, sy + 5}, {W - 171 + sw, sy + 5}, {W - 171 + sw, sy}});
     text(p, {W - 128, sy - 16, 95, 18}, km(v), 11, white, 650, right, true);
-    text(p, {W - 551, H - 21, 529, 18},
-         "© OpenStreetMap contributors   ·   GUGiK   ·   GUS   ·   COP30   ·   ESA WorldCover", 10, white,
-         600, right);
+    box(p, {W - 561, H - 22, 543, 21}, Color(11, 28, 40, 218), 5);
+    hit(
+        {W - 561, H - 22, 543, 21},
+        [] { QDesktopServices::openUrl(QUrl("https://www.openstreetmap.org/copyright")); },
+        "OpenStreetMap attribution and licence");
+    text(
+        p, {W - 551, H - 21, 529, 18},
+        "© OpenStreetMap contributors   ·   GUGiK   ·   GUS   ·   COP30   ·   ESA   ·   GEBCO   ·   GeoNames",
+        10, white, 600, right);
 }
 void Game::popup(QPainter &p) {
     if (ledger) {
@@ -920,7 +984,8 @@ void Game::popup(QPainter &p) {
                         inform("Save failed");
                         return;
                     }
-                    w.reset(true);
+                    w.reset(true, false, false, w.continental);
+                    site = -1;
                     selected = 0;
                     setup = true;
                     customSite = compact = confirm = local = agents = false;
@@ -939,20 +1004,21 @@ void Game::popup(QPainter &p) {
                 p.drawText(R(x + 25, y + dy + 23, 504, 69), Qt::TextWordWrap, body);
             };
             copy(70, "01   /   COUNTRY",
-                 "Drag to pan. Wheel to zoom. F finds a city. Home fits Poland. Select a route to see daily "
-                 "demand. Space runs time. F2 opens budgets. F5 saves. Esc opens the menu.");
+                 "F finds a place. F4 opens the atlas. Home fits the map. Space runs time. F2 opens budgets, "
+                 "F3 multiplayer, F5 saves and F6 trade. Esc opens the menu.");
             copy(155, "02   /   BUILD",
-                 "Try a road (R) or rail (G) between town dots. A chain ends with Enter. Backspace removes a "
-                 "point. Right-click cancels. On an empty map, place homes and jobs first.");
+                 "Draw roads (R) or rail (G) between town markers. Enter finishes a chain. Right-click "
+                 "cancels. Select a route and press F8 for stops, departure times and utilities.");
             copy(240, "03   /   LOCAL",
-                 "L enters the selected place. T toggles sample traffic while time runs. Set home moves the "
-                 "active area. Tab hides the district panel. F11 toggles fullscreen.");
+                 "L enters the selected place. Set home moves the active area. T toggles traffic samples. F7 "
+                 "opens the 3D view. Tab hides the district panel. F11 toggles fullscreen.");
             copy(325, "04   /   BUILDING & STREET COVERAGE",
-                 coverage + ". Footprints use BDOT10k. Roofs, façades, traffic and unknown heights are "
-                            "illustrative.");
+                 QString("Poland has %1 / 380 counties installed. Choose Map packs to add detail. Abroad, "
+                         "enable Stream streets at local zoom. Roofs and unknown heights are illustrative.")
+                     .arg(10 + packPath.size()));
             copy(414, "05   /   SOURCES",
-                 "GUS, June 2026. GUGiK PRG, PRNG, BDOT10k. © OpenStreetMap contributors (ODbL). Copernicus "
-                 "WorldDEM-30 and ESA WorldCover 2021. Credits in geography/README.md.");
+                 "GUS, GUGiK, © OpenStreetMap contributors (ODbL), Copernicus WorldDEM-30, ESA WorldCover "
+                 "2021, GEBCO, Natural Earth, GeoNames and World Bank. See NOTICE.md.");
         }
     } else if (auto h = hovered(); h && !h->tip.isEmpty()) {
         double width = QFontMetricsF(paint::font(12, 600)).horizontalAdvance(h->tip) + 30;
@@ -983,13 +1049,16 @@ void Game::hud(QPainter &p) {
         hit(b, action, s);
     };
     if (setup) {
-        stat(200, 260, "NATIONAL SIMULATION", "Poland", white);
-        stat(W - 604, 178, "MAP AREA", "313 731 km²", white);
-        stat(W - 416, 173, "POPULATION", num(w.pop), white);
-        stat(W - 232, 148, "GRID", "32 m", white);
+        stat(200, 165, w.continental ? "CONTINENTAL" : "NATIONAL", w.continental ? "World atlas" : "Poland",
+             white);
+        stat(W - 585, 163, w.continental ? "TERRITORIES" : "MAP AREA",
+             w.continental ? num(w.atlas->nations.size()) : "313 731 km²", white);
+        stat(W - 407, 160, "POPULATION",
+             w.continental ? QString::number(w.pop / 1e9, 'f', 3) + " bn" : num(w.pop), white);
         intro(p);
     } else {
-        stat(194, 157, "POPULATION", compactNum(w.pop), white);
+        stat(194, 157, "POPULATION",
+             w.pop > 1e9 ? QString::number(w.pop / 1e9, 'f', 3) + " bn" : compactNum(w.pop), white);
         const auto &active = w.budgets[accountId()];
         stat(345, 166, QString(tierName[fiscalTier]).toUpper() + " TREASURY", cashText(active.cash),
              active.cash < 0 ? gold : mint);
@@ -1055,7 +1124,7 @@ void Game::hud(QPainter &p) {
                 box(p, info, ink, 9);
                 hit(info);
                 text(p, info.adjusted(15, 0, -12, 0), importing + "   /   " + progress, 13, mint, 620);
-            } else if (!county.isEmpty() && !t.structures && !extraBuildings.contains(county)) {
+            } else if (!county.isEmpty() && !t.structures && !packPath.contains(county) && t.nation == "PL") {
                 btn(
                     p, {369, 145, 250, 39}, "Add county detail · " + county, [this] { installPrompt = true; },
                     true, IPlus);
@@ -1067,12 +1136,20 @@ void Game::hud(QPainter &p) {
             roomBar(p);
     }
     dark({W - 61, 16, 37, 36}, IHelp, "Field guide  ·  F1", [this] { help = true; });
+    geographicTools(p);
     viewTools(p);
     if (!setup && !hovered() && pointer.x() > 0 && pointer.y() > 0) {
         auto a = world(pointer);
         auto sample = terrain.land(a);
         QString label =
             QString("E %1   N %2    %3 m ASL").arg(qRound(a.x())).arg(qRound(a.y())).arg(sample.z);
+        if (w.continental) {
+            auto ll = geo::degrees(a);
+            label = QString("%1°, %2°    %3 m ASL")
+                        .arg(ll.y(), 0, 'f', 4)
+                        .arg(ll.x() > 180 ? ll.x() - 360 : ll.x(), 0, 'f', 4)
+                        .arg(sample.z);
+        }
         R pos(18, H - 21, 290, 19);
         box(p, pos, Color(10, 30, 40, 205), 5);
         text(p, pos, label, 11, white, 550, mid, true);
@@ -1095,7 +1172,9 @@ void Game::national(QPainter &p) {
     hit(r);
     btn(p, {x + 680, y + 20, 37, 37}, "", [this] { stats = false; }, false, IClose);
     tag(p, {x + 25, y + 15, 560, 26},
-        room.active() ? "SHARED NETWORK    /    ALL PLAYABLE AREAS" : "NATIONAL ACCOUNTS    /    POLAND",
+        w.continental   ? "CONTINENTAL ACCOUNTS"
+        : room.active() ? "SHARED NETWORK    /    ALL PLAYABLE AREAS"
+                        : "NATIONAL ACCOUNTS    /    POLAND",
         teal);
     text(p, {x + 24, y + 43, 290, 45}, num(w.pop), 30, ink, 730);
     text(p, {x + 328, y + 48, 349, 32}, signedNum(w.change) + " residents this month", 14,
@@ -1186,7 +1265,10 @@ void Game::viewJurisdiction() {
     compact = false;
     if (fiscalTier == State) {
         local = agents = false;
-        country();
+        if (w.continental)
+            fitNation(w.towns[selected].nation);
+        else
+            country();
         return;
     }
     const auto &budget = w.budgets[accountId()];
@@ -1200,6 +1282,15 @@ void Game::viewJurisdiction() {
         for (auto it = w.foreign.cbegin(); it != w.foreign.cend(); ++it)
             if (w.jurisdiction(it.key())[fiscalTier] == accountId())
                 extent = extent.united(it->bounds);
+    if (w.continental && w.towns[selected].nation != "PL") {
+        for (auto &town : w.towns)
+            if (town.gov[fiscalTier] == accountId())
+                extent = extent.united(R(town.pos - P(10000, 10000), QSizeF(20000, 20000)));
+    }
+    if (extent.isEmpty()) {
+        pickSector(w.towns[selected].pos);
+        return;
+    }
     centre = extent.center();
     mpp = std::max({8., extent.width() / (W - 493), extent.height() / (H - 256)});
     invalidate();
@@ -1291,27 +1382,32 @@ void Game::budgetWindow(QPainter &p) {
          13, muted);
     rule(p, c, y + 411, 371);
     if (fiscalTier == State) {
-        adjust(
-            428, "Public allocation", w.plan,
-            [this] {
-                if (room.active())
-                    setPolicy("plan", 0, std::max(0, w.plan - 10));
-                else
-                    w.plan = std::max(0, w.plan - 10);
-            },
-            [this] {
-                if (room.active())
-                    setPolicy("plan", 0, std::min(100, w.plan + 10));
-                else
-                    w.plan = std::min(100, w.plan + 10);
-            });
+        const int share = w.allocation(budget.code);
+        auto set = [this, id, share](int direction) {
+            int next = clamp(share + direction, 0, 100);
+            if (room.active())
+                setPolicy("plan", id, next);
+            else
+                w.setAllocation(w.budgets[id].code, next);
+        };
+        adjust(428, "Public allocation", share, [set] { set(-10); }, [set] { set(10); });
         text(p, {c, y + 471, 371, 25},
              QString("Market %1%    ·    Inputs %2    ·    %3 kt")
-                 .arg(100 - w.plan)
+                 .arg(100 - share)
                  .arg(percent(w.costIndex))
                  .arg(num(w.materials)),
              13, muted, 620);
-        text(p, {c, y + 504, 371, 25}, "Net international migration   " + signedNum(w.netAbroad), 13, muted);
+        double moved = w.netAbroad;
+        if (w.continental) {
+            moved = 0;
+            for (auto &t : w.towns)
+                if (t.gov[State] == id)
+                    moved += t.crossMoves;
+        }
+        text(p, {c, y + 504, 371, 25},
+             (w.continental ? QString("Net moves on routes   ") : QString("Net international migration   ")) +
+                 signedNum(moved),
+             13, muted);
     } else {
         const auto &parent = w.budgets[budget.parent];
         text(p, {c, y + 422, 372, 28}, "Grant from " + parent.name, 14, ink, 650);

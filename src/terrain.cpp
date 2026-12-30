@@ -10,12 +10,23 @@ QJsonDocument readJson(QString file) {
     return d;
 }
 void Raster::open(QString path, qint64 bytes) {
-    file.setFileName("geography/" + path);
+    file.setFileName(path.startsWith("landscape/") ? path : "geography/" + path);
     if (!file.open(QIODevice::ReadOnly) || file.size() != bytes || !(ptr = file.map(0, bytes)))
         throw std::runtime_error(("Missing or incomplete terrain: " + file.fileName()).toStdString());
 }
 Terrain::Terrain() {
     height.open("dem.dat", 2LL * n * n);
+    globalDEM.open("landscape/relief.grid", 2LL * geo::width * geo::height);
+    globalCover.open("landscape/land.grid", 1LL * geo::width * geo::height);
+    for (auto window : readJson("landscape/centres.json").array()) {
+        auto a = window.toArray();
+        QRectF r(a[1].toDouble(), a[2].toDouble() - a[4].toDouble(), a[3].toDouble(), a[4].toDouble());
+        for (int x = int(std::floor(r.left() * 8)); x <= int(std::floor(r.right() * 8)); ++x)
+            for (int y = int(std::floor(r.top() * 8)); y <= int(std::floor(r.bottom() * 8)); ++y)
+                reliefCells[x * 1000 + y].push_back(int(reliefWindows.size()));
+        reliefWindows.push_back(r);
+    }
+    cityDEM.open("landscape/centres.grid", qint64(reliefWindows.size()) * 256 * 256 * 2);
     cover.open("cover.dat", n * n);
     int i = 0;
     for (int s : {4, 16, 32})
@@ -36,7 +47,77 @@ bool Terrain::inside(P p) const {
 bool Terrain::buildable(P p) const {
     return land(p).water < .5 && inside(p);
 }
+namespace {
+P fastGeo(P point) {
+    if (std::abs(point.x() - geo::cx) > 15.4 * geo::mx || std::abs(point.y() - geo::cy) > 11.8 * geo::my)
+        return {19 + (point.x() - geo::cx) / geo::mx, 52 + (point.y() - geo::cy) / geo::my};
+    // A small inverse-projection mesh keeps the per-pixel camera path cheap.
+    static const auto nodes = [] {
+        vector<P> n;
+        for (int y = 0; y <= 280; ++y)
+            for (int x = 0; x <= 220; ++x)
+                n.push_back(geo::degrees({geo::cx + (x - 110) * 10000., geo::cy + (y - 140) * 10000.}));
+        return n;
+    }();
+    double x = (point.x() - geo::cx) / 10000 + 110, y = (point.y() - geo::cy) / 10000 + 140;
+    int i = int(y) * 221 + int(x);
+    double tx = x - int(x), ty = y - int(y);
+    return (nodes[i] * (1 - tx) + nodes[i + 1] * tx) * (1 - ty) +
+           (nodes[i + 221] * (1 - tx) + nodes[i + 222] * tx) * ty;
+}
+int cellAt(P pos) {
+    if (!geo::within(pos))
+        return -1;
+    auto ll = fastGeo(pos);
+    int x = int((ll.x() + 33) * 60), y = int((84 - ll.y()) * 60);
+    return x >= 0 && y >= 0 && x < geo::width && y < geo::height ? y * geo::width + x : -1;
+}
+} // namespace
+int Terrain::cityHeight(P ll, int fallback) const {
+    const auto hit = reliefCells.constFind(int(std::floor(ll.x() * 8)) * 1000 + int(std::floor(ll.y() * 8)));
+    if (hit == reliefCells.cend())
+        return fallback;
+    int best = -1;
+    double x = 0, y = 0, limit = 1;
+    for (int id : hit.value()) {
+        const auto &r = reliefWindows[id];
+        if (!r.contains(ll))
+            continue;
+        double u = (ll.x() - r.left()) / r.width(), v = (r.bottom() - ll.y()) / r.height();
+        double edge = std::max(std::abs(u - .5), std::abs(v - .5));
+        if (edge < limit) {
+            best = id;
+            limit = edge;
+            x = clamp(u * 256 - .5, 0., 255.);
+            y = clamp(v * 256 - .5, 0., 255.);
+        }
+    }
+    if (best < 0)
+        return fallback;
+    int xi = std::min(254, int(x)), yi = std::min(254, int(y));
+    auto data = cityDEM.ptr + 2 * (best * 65536 + yi * 256 + xi);
+    auto sample = [data](int i) { return qFromLittleEndian<qint16>(data + 2 * i); };
+    x -= xi;
+    y -= yi;
+    return qRound((sample(0) * (1 - x) + sample(1) * x) * (1 - y) +
+                  (sample(256) * (1 - x) + sample(257) * x) * y);
+}
 Land Terrain::land(P p, int step) const {
+    if (!geo::polishGrid(p)) {
+        int i = cellAt(p);
+        if (i < 0)
+            return {.water = 1};
+        Land l;
+        l.z = cityHeight(fastGeo(p), qFromLittleEndian<qint16>(globalDEM.ptr + 2 * i));
+        l.type = globalCover.ptr[i];
+        l.tree = l.type == 10;
+        l.crop = l.type == 40;
+        l.water = l.type == 80 || (!l.type && l.z <= 0);
+        l.built = l.type == 50;
+        l.grass = l.type == 30;
+        l.marsh = l.type == 90;
+        return l;
+    }
     const int size = n / step;
     int x = int((p.x() - west) / (32 * step)), y = int((north - p.y()) / (32 * step));
     if (x < 0 || y < 0 || x >= size || y >= size)
@@ -67,8 +148,162 @@ Land Terrain::land(P p, int step) const {
     return l;
 }
 // Orthographic relief sampled from the closest grid. All layers share metric coordinates.
-QImage Terrain::render(QSize size, P origin, double mpp, double tilt, int layer, bool settled) const {
+QImage Terrain::render(QSize size, P origin, double mpp, double tilt, int layer, bool settled,
+                       bool continental, double eastScale) const {
     QImage out(size, QImage::Format_RGB32);
+    // The full continent uses a lower resolution source away from the original
+    // Poland surface. It remains at the correct geographic position at every zoom.
+    if (continental &&
+        (mpp >= 1500 || !geo::polishGrid(origin) ||
+         !geo::polishGrid(origin + P(size.width() * mpp / eastScale, -size.height() * mpp / tilt)))) {
+        if (mpp < 12.) {
+            // Interpolate at survey scale, keeping streets and silhouettes crisp.
+            const double pitch = 24.;
+            auto field = render({int(std::ceil(size.width() * mpp / pitch)) + 3,
+                                 int(std::ceil(size.height() * mpp / pitch)) + 3},
+                                origin - P(pitch / eastScale, -pitch / tilt), pitch, tilt, layer, settled,
+                                true, eastScale);
+            QPainter p(&out);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.drawImage(QRectF(-1.5 * pitch / mpp, -1.5 * pitch / mpp, field.width() * pitch / mpp,
+                               field.height() * pitch / mpp),
+                        field);
+            return out;
+        }
+        const int W = geo::width, H = geo::height;
+        auto raw = reinterpret_cast<QRgb *>(out.bits());
+        const int pixelWidth = size.width(), pixelHeight = size.height();
+        auto elevation = [&](int i) { return int(qFromLittleEndian<qint16>(globalDEM.ptr + 2 * i)); };
+#pragma omp parallel for num_threads(5)
+        for (int y = 0; y < pixelHeight; y++) {
+            for (int x = 0; x < pixelWidth; x++) {
+                P loc = origin + P(x * mpp / eastScale, -y * mpp / tilt);
+                const int idx = y * pixelWidth + x;
+                int i = cellAt(loc);
+                if (i < 0) {
+                    raw[idx] = qRgb(17, 44, 59);
+                    continue;
+                }
+                int spread = clamp(int(mpp / 3000), 1, 8);
+                int h = elevation(i), code = globalCover.ptr[i];
+                int x0 = i % W, y0 = i / W;
+                int gx = elevation(y0 * W + std::min(W - 1, x0 + spread)) -
+                         elevation(y0 * W + std::max(0, x0 - spread));
+                int gy = elevation(std::min(H - 1, y0 + spread) * W + x0) -
+                         elevation(std::max(0, y0 - spread) * W + x0);
+                if (geo::polishGrid(loc) && mpp < 1500) {
+                    auto l = land(loc, mpp > 350 ? 32 : mpp > 90 ? 4 : 1);
+                    code = l.type         ? l.type
+                           : l.water > .5 ? 80
+                           : l.tree > .5  ? 10
+                           : l.crop > .5  ? 40
+                           : l.built > .5 ? 50
+                                          : 30;
+                    h = l.z;
+                }
+                if (mpp < 225 && !geo::polishGrid(loc)) {
+                    auto ll = fastGeo(loc);
+                    int local = cityHeight(ll, -32000);
+                    if (local != -32000) {
+                        double d = std::max(32., mpp);
+                        auto xstep = P(d / (geo::my * std::max(.12, std::cos(ll.y() * .01745329252))), 0);
+                        auto ystep = P(0, d / geo::my);
+                        gx = cityHeight(ll + xstep, local) - cityHeight(ll - xstep, local);
+                        gy = cityHeight(ll - ystep, local) - cityHeight(ll + ystep, local);
+                        gx = qRound(gx * 9.);
+                        gy = qRound(gy * 9.);
+                        h = local;
+                    }
+                }
+                bool isSea = code == 80 || (!code && h <= 0);
+                double shade = .995 + .29 * std::tanh(double(gx + gy) / (420 * std::sqrt(double(spread))));
+                uint32_t mix = uint32_t(qint64(loc.x() / std::max(.75, mpp))) * 0x9e3779b9u;
+                mix ^= uint32_t(qint64(loc.y() / std::max(.75, mpp))) * 0xd6e8feb9u;
+                mix = (mix ^ (mix >> 16)) * 0x85ebca6bu;
+                shade += (double(mix >> 24) / 255 - .5) * (mpp < 8 ? .06 : .036);
+                double peak = clamp((h - 700.) / 3600., 0., 1.);
+                double r = 154, g = 171, b = 124;
+                switch (code) {
+                case 10:
+                    r = 66;
+                    g = 118;
+                    b = 93;
+                    break;
+                case 20:
+                    r = 161;
+                    g = 155;
+                    b = 102;
+                    break;
+                case 40:
+                    r = 195;
+                    g = 180;
+                    b = 116;
+                    break;
+                case 50:
+                    if (settled) {
+                        r = 187;
+                        g = 174;
+                        b = 155;
+                    }
+                    break;
+                case 60:
+                    r = 215;
+                    g = 183;
+                    b = 134;
+                    break;
+                case 70:
+                    r = 230;
+                    g = 235;
+                    b = 229;
+                    break;
+                case 90:
+                case 95:
+                    r = 79;
+                    g = 151;
+                    b = 133;
+                    break;
+                case 100:
+                    r = 158;
+                    g = 157;
+                    b = 122;
+                    break;
+                }
+                if (layer == 1) {
+                    double v = clamp((h + 50.) / 2250, 0., 1.);
+                    r = 82 + 132 * v;
+                    g = 139 + 52 * v;
+                    b = 114 + 12 * v;
+                } else if (layer == 2) {
+                    r = code == 40 ? 247 : code == 10 ? 33 : 118;
+                    g = code == 40 ? 198 : code == 10 ? 113 : 135;
+                    b = code == 40 ? 72 : code == 10 ? 74 : 112;
+                } else if (layer == 3) {
+                    r = 103;
+                    g = 130;
+                    b = 119;
+                }
+                double snow = peak * peak * .84;
+                r += snow * (239 - r);
+                g += snow * (240 - g);
+                b += snow * (237 - b);
+                if (isSea) {
+                    double deep = clamp(-h / 4300., 0., 1.);
+                    r = 55 - 30 * deep;
+                    g = 125 - 55 * deep;
+                    b = 149 - 56 * deep;
+                    shade = 1 + (shade - 1) * .34;
+                }
+                double margin = std::min(
+                    {(x0 + .5) / 220., (W - .5 - x0) / 220., (y0 + .5) / 175., (H - .5 - y0) / 175., 1.});
+                double feather = margin * margin * (3 - 2 * margin);
+                auto channel = [&](double value, int background) {
+                    return clamp(int(background + (value * shade - background) * feather), 0, 255);
+                };
+                raw[idx] = qRgb(channel(r, 17), channel(g, 44), channel(b, 59));
+            }
+        }
+        return out;
+    }
     // At street scale shade once per measured sample, interpolate colours in
     // display space and add metre-anchored surface variation. Picking stays exact.
     if (mpp < 12) {
@@ -155,7 +390,7 @@ QImage Terrain::render(QSize size, P origin, double mpp, double tilt, int layer,
             // margin into the atlas background, never represent the cut as a coastline.
             double margin =
                 std::min({p.x() - west, west + 819200 - p.x(), north - p.y(), p.y() - north + 819200});
-            double fade = clamp(margin / 54000., 0., 1.);
+            double fade = continental ? 1. : clamp(margin / 54000., 0., 1.);
             fade = fade * fade * (3. - 2. * fade);
             auto mix = [&](double v, double sea) { return int(channel(v, sea) * fade + sea * (1 - fade)); };
             dest[y * w + x] = qRgb(mix(r, 48), mix(g, 111), mix(blue, 140));
