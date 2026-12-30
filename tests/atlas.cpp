@@ -26,6 +26,11 @@ int main() {
               << " extra sites " << a.places.size() << " people " << qRound64(w.pop) << " budgets "
               << w.budgets.size() << std::endl;
     CHECK(t.reliefWindows.size() == 4719);
+    CHECK(t.cityCover.size() == 4719 * 96 * 96);
+    CHECK(t.land(geo::project({49.89201, 40.37767})).type == 50);
+    CHECK(t.land(geo::project({49.90, 40.3575})).water > .5);
+    CHECK(t.land(geo::project({7.42, 43.741})).type == 50);
+    CHECK(t.land(geo::project({7.44, 43.729})).water > .5);
     CHECK(t.land(geo::project({106.88324, 47.90771})).z > 1230);
     CHECK(t.land(geo::project({13.41053, 52.52437})).z < 90);
     CHECK(a.nations.size() >= 76 && a.hubs.size() > 4600 && a.places.size() > 115000);

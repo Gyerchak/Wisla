@@ -33,3 +33,9 @@ The [territory and population tables](atlas/README.md) adapt public-domain Natur
 [GEBCO Compilation Group (2024), GEBCO 2024 Grid](https://doi.org/10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f) supplies averaged relief. The modified product is unsuitable for navigation. Natural Earth provides simplified river and lake outlines. See [landscape sources](landscape/README.md) for modifications and Copernicus credits.
 
 The [Polish provincial packs](national/README.md) use GUGiK BDOT10k. [Neighbourhood extracts](src/neighbourhood/README.md) and [optional visible vector tiles](src/vectorcity/README.md) contain © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [bundled derived database](src/neighbourhood/samples) is available in this repository. No third-party game assets are required.
+
+## Offline street maps
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Public [Geofabrik regional extracts](https://download.geofabrik.de/) are processed into [regional databases](https://github.com/Gyerchak/Wisla/releases/tag/v0.5.0). The `.wcity` databases and derived coverage data are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [regional data notes](territory/README.md) describe filtering, modifications, dates, source access and the rebuilding process.
+
+The additional city windows contain modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium. © ESA WorldCover project 2021, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [sampling and modifications](landscape/citycover/README.md).

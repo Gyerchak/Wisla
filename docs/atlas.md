@@ -35,6 +35,8 @@ Terrain and land cover influence production. Local weather is estimated from geo
 
 ## Data and rendering
 
-The continental surface uses [GEBCO, WorldCover and Copernicus](../landscape/README.md). Local Polish detail streams from the installed packs. Abroad, visible OSM street and building tiles require explicit activation. The game also includes twelve small offline areas. Stored neighbourhoods take precedence over a partially loaded live view. A tile boundary can show seams when the two sources disagree. See [visible tiles](../src/vectorcity/README.md) and [offline cells](../src/neighbourhood/README.md) for attribution, cache behaviour and what a request sends.
+The continental surface uses [GEBCO, WorldCover and Copernicus](../landscape/README.md). Local maps stream from installed files. Open **F9** to add countries, islands or the whole atlas. [Regional data](../territory/README.md) describes the 45 prepared packs and 24 larger extracts processed on the device. A populated start shows mapped structures at local zoom, including areas well outside a city centre. Zoom in to reveal smaller features. Empty mode hides inherited local roads and buildings.
+
+Outside installed coverage, optional live OSM tiles and twelve small offline areas remain available. See [visible tiles](../src/vectorcity/README.md) and [offline cells](../src/neighbourhood/README.md) for attribution, cache behaviour and what a request sends.
 
 The six building treatments, materials, roof equipment, street furniture and vehicles are original illustrations. Generalized outlines, missing floors and changes since the source survey limit how closely a street resembles its present appearance. Individual homes and identities cannot be inferred from these data.

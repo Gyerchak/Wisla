@@ -51,6 +51,7 @@ Game::Game() {
         }
     });
 #endif
+    offline.error = [this](const QString &note) { inform(note); };
     liveCity.changed = [this] { invalidate(); };
     liveCity.message = [this](QString note) { inform(note); };
     neighbourhood.finished = [this](QString info) {
@@ -738,6 +739,8 @@ void Game::keyPressEvent(QKeyEvent *e) {
         return;
     else if (k == Qt::Key_F) {
         openSearch();
+    } else if (k == Qt::Key_F9) {
+        offlineAtlas();
     } else if (k == Qt::Key_F4) {
         if (setup && !w.continental)
             switchMap(true);
@@ -830,7 +833,8 @@ int main(int argc, char **argv) {
     QApplication::setOrganizationName("Gyerchak");
     QApplication::setOrganizationDomain("gyerchak.github.io");
     const auto args = app.arguments();
-    const bool batch = args.contains("--test") || args.contains("--smoke") || args.contains("--install-map");
+    const bool batch = args.contains("--test") || args.contains("--smoke") ||
+                       (args.contains("--install-map") || args.contains("--install-detail"));
     try {
         app.setQuitOnLastWindowClosed(false);
         if (!bootstrap::prepare(args))

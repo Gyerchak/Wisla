@@ -24,9 +24,13 @@ Press **F2** or click the treasury. Manage separate budgets for the selected mun
 
 ## Play
 
-[Download Wisła 0.4.0](https://github.com/Gyerchak/Wisla/releases/tag/v0.4.0) and choose a package below. First launch offers verified downloads or offline import of both [Poland](https://github.com/Gyerchak/Wisla/releases/download/v0.4.0/Poland-2026.1.wmap) and [Continents](https://github.com/Gyerchak/Wisla/releases/download/v0.4.0/Continents-2026.1.wmap). Allow 4 GB free for the core maps. The Poland pack is unchanged from 0.3.0.
+[Download Wisła 0.5.0](https://github.com/Gyerchak/Wisla/releases/tag/v0.5.0) and choose a package below. First launch offers verified downloads or offline import of both [Poland](https://github.com/Gyerchak/Wisla/releases/download/v0.4.0/Poland-2026.1.wmap) and [Continents](https://github.com/Gyerchak/Wisla/releases/download/v0.4.0/Continents-2026.1.wmap). Allow 4 GB free for the core maps. The Poland pack is unchanged from 0.3.0.
 
-Choose **Full Poland** on first launch or **Map packs → Download all** for building and street detail in all 380 counties. The 16 provincial downloads add 1.46 GB compressed and 5.88 GB installed. Use **Open files** for offline installation. Allow 10 GB free for the full setup. [Each province](docs/region-packs.png) works independently. The simulation includes the national housing summary even if you install only one province.
+Choose **Full Poland** on first launch or **Map packs → Download all** for building and street detail in all 380 counties. The 16 provincial downloads add 1.46 GB compressed and 5.88 GB installed. Use **Open files** for offline installation. Allow 10 GB free for the core maps with full Polish detail. [Each province](docs/region-packs.png) works independently. The simulation includes the national housing summary even if you install only one province.
+
+For the rest of the map, use **World atlas → Map packs** or press **F9**. Select a region or choose **Install whole atlas**. The game can install mapped buildings, street axes and railways across the full playable extent. The 45 prepared packs take 2.21 GB. The 24 remaining regional downloads use about 32.76 GB and are indexed on the device. Read [coverage, disk requirements and file import](territory/README.md) before installing the entire set.
+
+**[Offline map manager](docs/offline-atlas.png) · [Monaco](docs/monaco-flight.png) · [Belgrade](docs/belgrade.png) · [Erdenet](docs/erdenet.png) · [Ulaanbaatar](docs/ulaanbaatar.png)**
 
 | System | Package |
 |---|---|
@@ -56,6 +60,7 @@ The mobile ports are experimental. Use landscape orientation. See [mobile notes]
 | F6 | Compare national depots, imports, exports and production orders |
 | F7 | Open a local 3D snapshot. Orbit by dragging, pan with WASD, return with Esc |
 | F8 | Configure a selected route |
+| F9 | Manage offline buildings, roads and rail across the atlas |
 | F2 or click the treasury | Government budgets and policies |
 | N or click population | Population chart, access, capacity and route demand |
 | L | Enter the selected place or return to country view |
@@ -76,7 +81,8 @@ Solo saves are `saves/poland.json` and `saves/continents.json` under the applica
 - Both starts use A4, the Kraków–Warszawa–Gdynia corridor including S7, DK7 and connecting roads, plus the E30 and EIP 3504 rail alignments. See [mapped alignments, bridge and tunnel sources](transport/README.md). Local streets in the populated start are distinct from national routes.
 - [Polish map packs](national/README.md) together supply **16,113,383 mapped buildings and 6,648,345 street sections in all 380 counties**. Ten city counties and Przeworsk county ship in the core. BDOT10k data represents mapped structures and street axes. It cannot establish individual dwelling layouts or residents.
 - [The atlas](docs/atlas.md) adds 4,719 simulation centres and thousands of smaller searchable places. [Terrain sources](landscape/README.md) include a high-resolution COP30 window around each centre plus continental land cover, relief, lakes and rivers. National totals are drawn from different years. Household and employment estimates outside Poland are synthetic.
-- Abroad, 12 [offline cells](src/neighbourhood/README.md) cover parts of eleven city centres. **Stream streets** requests [visible OpenStreetMap tiles](src/vectorcity/README.md) at local zoom. **Save centre cell** requests a small individual area. These opt-in features send geographic requests. Other foreign areas initially show terrain, settlements and player projects. Coverage and available heights vary.
+- [Regional extracts](territory/README.md) cover every atlas group. Prepared packs contain 41.29 million building records. Mapping varies, and local construction inventories should not be read as a housing census. With no region installed, twelve [offline cells](src/neighbourhood/README.md) remain available. **Stream streets** requests [visible OpenStreetMap tiles](src/vectorcity/README.md) only after opt-in. **Save centre cell** requests an individual area. These options send approximate geographic requests.
+- Each of the 4,719 foreign market centres uses a [finer WorldCover grid](landscape/citycover/README.md) around the local terrain. Small piers, waterways and coastlines can still appear simplified.
 
 ## What the simulation models
 
@@ -106,6 +112,6 @@ python3 settlements/verify.py
 python3 settlements/test_expand.py
 ```
 
-The 15 CTest suites cover geography, production, housing, government accounts, construction, transport, multiplayer, street details, 3D rendering, the world simulation and offscreen UI. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
+The 21 CTest suites cover geography, production, housing, government accounts, construction, transport, multiplayer, street details, 3D rendering, the world simulation and offscreen UI. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Terrain produced using Copernicus WorldDEM-30. Land cover © ESA WorldCover project 2021. See [credits and licences](NOTICE.md) for all sources.

@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
 #include <iostream>
@@ -328,6 +329,57 @@ void Game::runTest() {
     frame("ulaanbaatar");
     if (!chose || w.towns[selected].nation != "MN" || visibleCount < 5)
         throw std::runtime_error("International location search or OSM geometry");
+    bool atlasPanel = false;
+    QTimer::singleShot(180, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto filter = dialog->findChild<QLineEdit *>();
+        auto list = dialog->findChild<QListWidget *>();
+        if (filter && list && list->count() == 69) {
+            dialog->grab().save(out + "/offline-atlas.png");
+            filter->setText("Mongolia");
+            if (list->count() == 1 && list->currentItem() &&
+                list->currentItem()->data(Qt::UserRole).toString() == "mongolia")
+                atlasPanel = true;
+        }
+        dialog->reject();
+    });
+    offlineAtlas();
+    if (!atlasPanel)
+        throw std::runtime_error("Regional installation panel or filtering");
+    const auto homeBefore = w.home;
+    const bool readyBefore = offline.ready("mongolia");
+    bool checkedCancel = false;
+    QTimer::singleShot(100, this, [&] {
+        auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        auto list = dialog->findChild<QListWidget *>();
+        auto filter = dialog->findChild<QLineEdit *>();
+        if (filter && list) {
+            filter->setText("France");
+            if (list->count() == 1 && !offline.ready("france")) {
+                for (auto button : dialog->findChildren<QPushButton *>())
+                    if (button->text() == "Install selected") {
+                        QTimer::singleShot(80, this, [&] {
+                            auto prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                            if (prompt) {
+                                checkedCancel = prompt->text().contains("5.14 GB");
+                                prompt->reject();
+                            }
+                        });
+                        button->click();
+                        break;
+                    }
+            } else if (offline.ready("france"))
+                checkedCancel = true;
+        }
+        dialog->reject();
+    });
+    offlineAtlas();
+    if (!checkedCancel || readyBefore != offline.ready("mongolia") || homeBefore != w.home)
+        throw std::runtime_error("Installation cancellation changed offline status");
     showSector();
     frame("starting-square");
     fitNation("FR");
@@ -401,6 +453,41 @@ void Game::runTest() {
             }
         });
     };
+    for (QString cc : {"MN", "AZ", "EG", "JO", "IS", "MK", "LT", "TN", "MC", "KZ", "MA", "RS"}) {
+        if (!w.capitals.contains(cc))
+            continue;
+        auto idx = w.capitals.value(cc);
+        auto &city = w.towns[idx];
+        if (!offline.available(cc, geo::degrees(city.pos)))
+            continue;
+        focus(idx, true);
+        mpp = .85;
+        frame("offline-" + cc);
+        if (visibleCount < 1 || paths.empty())
+            throw std::runtime_error(("No regional map at " + city.name).toStdString());
+        if (cc == "MN" || cc == "MC" || cc == "AZ") {
+            captureDialog("flight-" + cc);
+            showCity3D();
+        }
+    }
+    if (offline.ready("mongolia")) {
+        int other = w.districtByCode.value("MN-2031405", -1);
+        for (int i = World::basePoland; i < w.fixedTowns; i++) {
+            const auto &t = w.towns[i];
+            if (t.nation == "MN" && i != w.capitals["MN"] &&
+                geo::distance(t.pos, w.towns[w.capitals["MN"]].pos) > 120000) {
+                other = i;
+                break;
+            }
+        }
+        if (other < 0)
+            throw std::runtime_error("Mongolian secondary city missing");
+        focus(other, true);
+        frame("offline-regional");
+        if (!visibleCount)
+            throw std::runtime_error("Missing mapped buildings away from the sample cells");
+    }
+    focus(w.find("Warszawa"), true);
     captureDialog("region-packs");
     fetchProvince();
     captureDialog("warsaw-flight");

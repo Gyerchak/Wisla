@@ -27,6 +27,18 @@ Terrain::Terrain() {
         reliefWindows.push_back(r);
     }
     cityDEM.open("landscape/centres.grid", qint64(reliefWindows.size()) * 256 * 256 * 2);
+    static const QByteArray coverWindows = [] {
+        QFile f(":/landscape/citycover/centres.qz");
+        if (!f.open(QIODevice::ReadOnly))
+            throw std::runtime_error("Missing city land cover");
+        auto data = f.readAll();
+        if (data.size() < 4 || qFromBigEndian<quint32>(data.constData()) != 4719 * 96 * 96)
+            throw std::runtime_error("Incorrect city land-cover dimensions");
+        return qUncompress(data);
+    }();
+    if (coverWindows.size() != qsizetype(reliefWindows.size()) * 96 * 96)
+        throw std::runtime_error("City land cover does not match the terrain edition");
+    cityCover = coverWindows;
     cover.open("cover.dat", n * n);
     int i = 0;
     for (int s : {4, 16, 32})
@@ -73,7 +85,7 @@ int cellAt(P pos) {
     return x >= 0 && y >= 0 && x < geo::width && y < geo::height ? y * geo::width + x : -1;
 }
 } // namespace
-int Terrain::cityHeight(P ll, int fallback) const {
+int Terrain::cityHeight(P ll, int fallback, int *coverClass) const {
     const auto hit = reliefCells.constFind(int(std::floor(ll.x() * 8)) * 1000 + int(std::floor(ll.y() * 8)));
     if (hit == reliefCells.cend())
         return fallback;
@@ -94,6 +106,12 @@ int Terrain::cityHeight(P ll, int fallback) const {
     }
     if (best < 0)
         return fallback;
+    if (coverClass) {
+        // Reuse the same winning window as the COP30 interpolation. Cover is
+        // categorical. Interpolating class numbers would invent land types.
+        int col = clamp(int((x + .5) * 96. / 256.), 0, 95), row = clamp(int((y + .5) * 96. / 256.), 0, 95);
+        *coverClass = quint8(cityCover.constData()[(best * 96 + row) * 96 + col]);
+    }
     int xi = std::min(254, int(x)), yi = std::min(254, int(y));
     auto data = cityDEM.ptr + 2 * (best * 65536 + yi * 256 + xi);
     auto sample = [data](int i) { return qFromLittleEndian<qint16>(data + 2 * i); };
@@ -108,8 +126,8 @@ Land Terrain::land(P p, int step) const {
         if (i < 0)
             return {.water = 1};
         Land l;
-        l.z = cityHeight(fastGeo(p), qFromLittleEndian<qint16>(globalDEM.ptr + 2 * i));
         l.type = globalCover.ptr[i];
+        l.z = cityHeight(fastGeo(p), qFromLittleEndian<qint16>(globalDEM.ptr + 2 * i), &l.type);
         l.tree = l.type == 10;
         l.crop = l.type == 40;
         l.water = l.type == 80 || (!l.type && l.z <= 0);
@@ -203,7 +221,7 @@ QImage Terrain::render(QSize size, P origin, double mpp, double tilt, int layer,
                 }
                 if (mpp < 225 && !geo::polishGrid(loc)) {
                     auto ll = fastGeo(loc);
-                    int local = cityHeight(ll, -32000);
+                    int local = cityHeight(ll, -32000, &code);
                     if (local != -32000) {
                         double d = std::max(32., mpp);
                         auto xstep = P(d / (geo::my * std::max(.12, std::cos(ll.y() * .01745329252))), 0);

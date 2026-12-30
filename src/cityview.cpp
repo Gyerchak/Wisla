@@ -36,7 +36,8 @@ void Game::showCity3D() {
         scene.buildings.push_back(std::move(b));
     }
     for (const auto &r : roads)
-        scene.roads.push_back({line(r->foot), clamp(r->width > 1 ? r->width : 6., 1.5, 26.), false});
+        scene.roads.push_back(
+            {line(r->foot), clamp(r->width > 1 ? r->width : 6., 1.5, 26.), r->osm == "railway"});
     for (auto &item : w.projects) {
         if (route(item.kind)) {
             if (item.kind == Ship || item.style == 2 ||

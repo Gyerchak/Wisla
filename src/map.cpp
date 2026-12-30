@@ -88,11 +88,21 @@ void Game::drawMap(QPainter &p) {
     P off = screen({0, 0});
     QTransform trans(eastScale() / mpp, 0, 0, -tilt() / mpp, off.x(), off.y());
     if (liveCity.enabled()) {
-        if (w.continental && w.settled && mpp < 4 && !terrain.inside(centre) && w.playable(centre)) {
-            auto view = bounds();
+        auto view = bounds();
+        bool needed = false;
+        if (w.continental && w.settled && mpp < 4) {
+            for (auto at : {centre, view.topLeft(), view.topRight(), view.bottomLeft(), view.bottomRight()}) {
+                auto code = w.countryCode(at);
+                if (!code.isEmpty() && code != "PL" && !offline.available(code, geo::degrees(at))) {
+                    needed = true;
+                    break;
+                }
+            }
+        }
+        if (needed)
             liveCity.view(R(geo::degrees(view.topLeft()), geo::degrees(view.bottomRight())).normalized(),
                           mpp);
-        } else
+        else
             liveCity.view({}, 0);
     }
     if (showWater && mpp >= 95)
@@ -261,14 +271,37 @@ std::pair<vector<const Feature *>, vector<const Feature *>> Game::loadGeometry(R
     if (showCity && resolution < (low ? 2.3 : 4.7))
         append(blocks, extraBuildings);
     if (showCity && resolution < 7 &&
-        (!terrain.inside(boxWorld.center()) || (!blocks.size() && !roads.size()))) {
-        auto window =
-            QRectF(geo::degrees(boxWorld.topLeft()), geo::degrees(boxWorld.bottomRight())).normalized();
+        (w.continental || w.shared ||
+         (!terrain.inside(boxWorld.center()) || (blocks.empty() && roads.empty())))) {
+        // The inverse of the transition projection is curved. Include all
+        // four corners and the sides to preserve features near the edge.
+        R window;
+        for (auto point :
+             {boxWorld.topLeft(), boxWorld.topRight(), boxWorld.bottomLeft(), boxWorld.bottomRight(),
+              P(boxWorld.center().x(), boxWorld.top()), P(boxWorld.center().x(), boxWorld.bottom()),
+              P(boxWorld.left(), boxWorld.center().y()), P(boxWorld.right(), boxWorld.center().y())})
+            window = window.united(R(geo::degrees(point), QSizeF(1e-8, 1e-8)));
+        const bool polishDetail = !blocks.empty() || !roads.empty();
         auto import = [&](bool buildings, auto &destination, auto &storage) {
-            auto raw = liveCity.query(window, buildings, neighbourhood);
+            auto raw = (w.continental || w.shared) ? offline.query(window, buildings) : vector<GeoFeature>{};
+            const auto mapped = raw.size();
+            // The camera can straddle two different extracts. Fill only missing
+            // jurisdictions from saved cells and the optional visible tile layer.
+            auto fallback = liveCity.query(window, buildings, neighbourhood);
+            for (auto &feature : fallback) {
+                const auto at = feature.points.boundingRect().center();
+                const auto here = geo::project(at);
+                if (terrain.inside(here)) {
+                    if (polishDetail)
+                        continue;
+                } else if (mapped && offline.available(w.countryCode(here), at))
+                    continue;
+                raw.push_back(std::move(feature));
+            }
             storage.clear();
             storage.reserve(raw.size());
-            for (auto &f : raw) {
+            for (size_t idx = 0; idx < raw.size(); ++idx) {
+                auto &f = raw[idx];
                 Feature feature;
                 feature.osm = f.use;
                 feature.name = f.name;
@@ -300,7 +333,12 @@ std::pair<vector<const Feature *>, vector<const Feature *>> Game::loadGeometry(R
                     }
                     feature.holes.push_back(std::move(ring));
                 }
-                feature.bounds = feature.foot.boundingRect();
+                feature.bounds = feature.foot.boundingRect().adjusted(-.1, -.1, .1, .1);
+                // Keep BDOT10k authoritative on the Polish side of a border.
+                if (!feature.bounds.intersects(boxWorld))
+                    continue;
+                if (idx < mapped && terrain.inside(feature.bounds.center()))
+                    continue;
                 storage.push_back(std::move(feature));
             }
             for (auto &f : storage)
@@ -344,6 +382,17 @@ void Game::drawStructures(QPainter &p) {
         for (auto r : roads) {
             double width = clamp(r->width > 1 ? r->width : 6., 1.5, 25.) / mpp;
             auto l = line(r->foot);
+            if (r->osm == "railway") {
+                if (!pass)
+                    stroke(p, l, Color("#4a4b49"), std::max(1.3, width));
+                else {
+                    stroke(p, l, Color("#d6cfbf"), std::max(.65, width * .56), Qt::DashLine);
+                    const double len = length(l);
+                    if (len > 5)
+                        paths.push_back({l, len, Rail, .10});
+                }
+                continue;
+            }
             if (!pass) {
                 stroke(p, l, Color("#c9c7b5"), width + std::max(.75, 2 / mpp));
                 continue;
@@ -448,7 +497,11 @@ void Game::drawTraffic(QPainter &p) {
     }
     if (travellers.empty())
         createTraffic();
-    const P hub = w.towns[w.home].pos;
+    // When a player chooses a village, the traffic sample belongs at the
+    // selected locality even if the nearest district centre is many km away.
+    const P hub = w.continental && site >= 0 && selected == w.home && !room.active()
+                      ? w.atlas->places[site].pos
+                      : w.towns[w.home].pos;
     double dt = std::min(.4, simTime - trafficClock);
     trafficClock = simTime;
     for (auto &agent : travellers) {

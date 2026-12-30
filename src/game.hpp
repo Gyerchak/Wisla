@@ -1,6 +1,7 @@
 #pragma once
 #include "neighbourhood/store.hpp"
 #include "session.hpp"
+#include "territory/library.hpp"
 #include "vectorcity/store.hpp"
 #include "world.hpp"
 #include <QtGui/QPainter>
@@ -74,6 +75,8 @@ struct Game : QWidget {
     QString post(QJsonObject action);
     NeighbourhoodStore neighbourhood;
     VectorCity liveCity;
+    territory::Library offline;
+    void offlineAtlas();
     void toggleStreaming();
     void drawWater(QPainter &, const QTransform &);
     bool showWater = true;
@@ -82,7 +85,7 @@ struct Game : QWidget {
     QHash<QString, R> countyBounds;
     void loadVisible(R box);
     void importNeighbourhood();
-    void fetchProvince();
+    void fetchProvince(bool fromAtlas = false);
     void switchMap(bool extended);
     void showAtlas();
     void showTrade();

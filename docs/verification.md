@@ -1,5 +1,13 @@
 # Verification record
 
+## 0.5.0 offline atlas
+
+The source index test covers 69 extracts, 75 non-Polish groups and all 72,848 named places outside Poland. The independent [block scan](../territory/verify.py) checked each of the 45 shipped regional databases. An additional [native lookup test](../territory/audit.cpp) exercised all 7,870 foreign anchors served by those packs. [Results and their limits](../territory/README.md) are reported separately from the index checks. All 45 prepared files were installed into an isolated folder and compared byte for byte. Rebuilding the Monaco and Kazakhstan packs from the original PBF files reproduced the distributed bytes. A mismatched input was rejected without replacing the existing map.
+
+Compared with the previous release, Baku streets could overlay blue water on a coarse shoreline cell while Monaco harbour appeared dry. The renderer now uses the [same finer classes](../landscape/citycover/README.md) for terrain lookups and map rendering. Raster regression checks include land and water positions in both cities. The 3D scene still uses sampled classes and illustrative materials.
+
+The 21 Linux test suites include foreign map selection, the cancel path, both full and paged node lookups, building courtyards, duplicate boundary features, the date line, data installation, multiple territories, saves, imported local geometry and empty starts. Live-download tests are separate from routine offline tests. The larger source regions, physical mobile devices and every possible local road are outside the verified sample.
+
 ## 0.4.0 continental release
 
 On 30 December 2026 the native release build passed 15 CTest suites on Linux. Tests run on isolated game saves. The atlas test checks links and construction across the map, country population totals, jurisdiction assignment, balanced cross-border moves, country-specific spending and planning, and byte-serialized save restoration. The TCP scenarios include eight seats in the Polish room and Warsaw, Berlin and Ulaanbaatar in the atlas. The latter builds on each client, then uses a host railway and checks synchronized supply and national planning. This is a local socket test, not a wide-area latency test.

@@ -19,7 +19,8 @@
 | 15 · Engineering | Parallel alignments, grade surveys, street grids, operations and utility links | `tests/construction.cpp` |
 | 16 · International play | Independent municipalities, national policy, shared investment and transport | `tests/multiplayer.cpp` |
 | 17 · Local maps | Neighbourhood import, visible vector tiles and 3D snapshots | CTest neighbourhood, vectorcity, flyover, streets and interaction |
+| 18 · Offline atlas | Country extracts, named roads, multipart buildings, courtyards and active rail alignments | `osmreader`, `cellpack`, `osm_import`, `osm_paged`, `territory`, `map_fetch` and [the regional readback](../territory/coverage.json) |
 
 ## Limits
 
-Local utility flows use service capacities. Bridges and shipping need further engineering checks for grade, clearance and navigability. Preinstalled building coverage outside Poland is limited to the published cells. Statistical calibration outside Poland, complete historical architecture, a continuous GPU-rendered street scene, and detailed vehicle and traffic rule editors remain open.
+Local utility flows use service capacities. Bridges and shipping need further engineering checks for grade, clearance and navigability. Regional data quality varies with OpenStreetMap coverage. Statistical calibration outside Poland, complete historical architecture, a continuous GPU-rendered street scene, and detailed vehicle and traffic rule editors remain open.

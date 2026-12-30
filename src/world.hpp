@@ -55,7 +55,8 @@ struct Terrain {
     Raster height, cover, overview[3], globalDEM, globalCover, cityDEM;
     vector<QRectF> reliefWindows;
     QHash<int, vector<int>> reliefCells;
-    int cityHeight(P lonLat, int fallback) const;
+    QByteArray cityCover;
+    int cityHeight(P lonLat, int fallback, int *coverClass = nullptr) const;
     QPainterPath border, regions, outline;
     static constexpr int n = 25600;
     static constexpr double west = 90400, north = 909600;

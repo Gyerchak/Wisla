@@ -1,6 +1,6 @@
 # Play together
 
-Wisła 0.4.0 supports **2–8 players including the host** over a trusted LAN or private VPN. Each person needs the same game version and both core maps installed. No separate server program or online account is required.
+Wisła 0.5.0 supports **2–8 players including the host** over a trusted LAN or private VPN. Each person needs the same game version and both core maps installed. No separate server program or online account is required.
 
 ![Host and guest on the network map](network.png)
 
@@ -21,7 +21,7 @@ Wisła 0.4.0 supports **2–8 players including the host** over a trusted LAN or
 
 ![Choose a municipality](multiplayer.png)
 
-If joining fails, check that the host is still running, both devices can reach one another on the selected network, the game versions match, and both the area and name are free. The first map setup is independent of the host.
+If joining fails, check that the host is still running, both devices can reach one another on the selected network, the game versions match, and both the area and name are free. The first map setup is independent of the host. Before joining, press **F9** and install the relevant regional maps. These are local files and do not travel over the room connection.
 
 ## Who simulates what
 

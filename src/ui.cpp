@@ -397,7 +397,8 @@ void Game::panel(QPainter &p) {
         QString use =
             QMap<int, QString>{{110, "Residential"}, {101, "Industrial"}, {103, "Retail"}, {105, "Office"}}
                 .value(b.use, "Building");
-        text(p, {x + 19, y + 48, 288, 43}, use, 24, ink, 710);
+        text(p, {x + 19, y + 48, 288, 43}, b.name.isEmpty() ? use : b.name, b.name.isEmpty() ? 24 : 18, ink,
+             710);
         auto bounds = b.foot.boundingRect();
         double fit = std::min(227. / std::max(1., bounds.width()), 134. / std::max(1., bounds.height()));
         QTransform tr;
@@ -413,7 +414,9 @@ void Game::panel(QPainter &p) {
         p.drawPath(shape);
         text(p, {x + 23, y + 276, 285, 30}, "Footprint      " + num(size) + " m²", 16, ink, 670);
         text(p, {x + 23, y + 310, 285, 30},
-             "Storeys         " + (b.floors ? num(b.floors) : QString("Unknown")), 15, ink);
+             (b.osm.isEmpty() ? QString("Storeys         ") : QString("Floors / estimate     ")) +
+                 (b.floors ? num(b.floors) : QString("Unknown")),
+             15, ink);
         text(p, {x + 23, y + 346, 285, 30},
              b.osm.isEmpty() ? ("KŚT code      " + (b.use ? num(b.use) : QString("Unknown")))
                              : "OSM use        " + b.osm,
@@ -635,8 +638,14 @@ void Game::panel(QPainter &p) {
                     return;
                 }
                 w.home = selected;
-                focus(selected, true);
-                inform("Home moved to " + w.towns[selected].name);
+                if (w.continental && site >= 0) {
+                    centre = w.atlas->places[site].pos;
+                    invalidate();
+                    inform("Home moved to " + w.atlas->places[site].name);
+                } else {
+                    focus(selected, true);
+                    inform("Home moved to " + w.towns[selected].name);
+                }
             },
             selected == w.home, ITarget);
         btn(
@@ -1005,7 +1014,7 @@ void Game::popup(QPainter &p) {
             };
             copy(70, "01   /   COUNTRY",
                  "F finds a place. F4 opens the atlas. Home fits the map. Space runs time. F2 opens budgets, "
-                 "F3 multiplayer, F5 saves and F6 trade. Esc opens the menu.");
+                 "F3 multiplayer, F5 saves, F6 trade and F9 offline map packs.");
             copy(155, "02   /   BUILD",
                  "Draw roads (R) or rail (G) between town markers. Enter finishes a chain. Right-click "
                  "cancels. Select a route and press F8 for stops, departure times and utilities.");
@@ -1013,8 +1022,8 @@ void Game::popup(QPainter &p) {
                  "L enters the selected place. Set home moves the active area. T toggles traffic samples. F7 "
                  "opens the 3D view. Tab hides the district panel. F11 toggles fullscreen.");
             copy(325, "04   /   BUILDING & STREET COVERAGE",
-                 QString("Poland has %1 / 380 counties installed. Choose Map packs to add detail. Abroad, "
-                         "enable Stream streets at local zoom. Roofs and unknown heights are illustrative.")
+                 QString("Poland has %1 / 380 counties installed. Press F9 to add mapped buildings and "
+                         "streets across the atlas. Roofs and missing heights are illustrative.")
                      .arg(10 + packPath.size()));
             copy(414, "05   /   SOURCES",
                  "GUS, GUGiK, © OpenStreetMap contributors (ODbL), Copernicus WorldDEM-30, ESA WorldCover "

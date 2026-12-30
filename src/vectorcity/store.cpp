@@ -191,7 +191,7 @@ void VectorCity::pump() {
         auto url = expand(provider, key.x, key.y);
         QNetworkRequest request(url);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-        request.setRawHeader("User-Agent", "Wisla/0.4.0 (+https://github.com/Gyerchak/Wisla/issues)");
+        request.setRawHeader("User-Agent", "Wisla/0.5.0 (+https://github.com/Gyerchak/Wisla/issues)");
         request.setTransferTimeout(25000);
         auto *reply = network.get(request);
         live = reply;

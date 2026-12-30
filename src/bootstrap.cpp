@@ -1,4 +1,5 @@
 #include "bootstrap.hpp"
+#include "territory/library.hpp"
 #include <QApplication>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -81,8 +82,7 @@ void install(QFile &source, const QDir &target, const QJsonObject &spec, QProgre
 }
 void download(QTemporaryFile &file, const QJsonObject &spec, QProgressDialog &bar) {
     QNetworkAccessManager manager;
-    const auto base =
-        QStringLiteral("https://github.com/Gyerchak/Wisla/releases/download/v" WISLA_VERSION "/");
+    const auto base = QStringLiteral("https://github.com/Gyerchak/Wisla/releases/download/v0.4.0/");
     QNetworkRequest request{QUrl(base + spec["filename"].toString(spec["name"].toString()))};
     request.setTransferTimeout(120000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -156,6 +156,7 @@ bool bootstrap::obtain(const QJsonObject &spec, QString path) {
 bool bootstrap::prepare(const QStringList &args) {
     const auto spec = manifest(), landscape = manifest(":/landscape/pack.json");
     if (args.contains("--smoke")) {
+        require(territory::catalogue().size() == 69, "Missing atlas detail catalogue");
         require(provinces().size() == 16, "Missing Poland province manifest");
         for (const auto *name :
              {":/src/dwellings.json", ":/src/survey.json", ":/atlas/population.json", ":/atlas/admin.json"}) {
@@ -165,6 +166,11 @@ bool bootstrap::prepare(const QStringList &args) {
                     "Missing embedded housing table: " + table.fileName());
         }
         require(QSslSocket::supportsSsl(), "Qt TLS backend unavailable");
+        return false;
+    }
+    if (int at = args.indexOf("--install-detail"); at >= 0) {
+        require(at + 3 < args.size(), "Expected --install-detail REGION FILE DIRECTORY");
+        territory::install(territory::region(args[at + 1]), args[at + 3], args[at + 2]);
         return false;
     }
     if (int at = args.indexOf("--install-map"); at >= 0) {

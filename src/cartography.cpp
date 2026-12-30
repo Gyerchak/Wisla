@@ -379,7 +379,14 @@ void Game::showAtlas() {
             auto caption = e.name + "   ·   " + atlas.names.value(e.cc) + "   /   " + e.key;
             if (e.people > 0 && w.settled)
                 caption += "    ·    " + pretty(e.people);
+            if (e.cc != "PL") {
+                const auto place = e.place >= 0 ? atlas.places[e.place].pos : w.towns[e.home].pos;
+                const auto ref = e.place >= 0 ? atlas.places[e.place].code : w.towns[e.home].code;
+                if (offline.ready(territory::sourceFor(e.cc, geo::degrees(place), ref)))
+                    caption += "    ·    Offline";
+            }
             auto item = new QListWidgetItem(caption, list);
+            item->setToolTip(caption);
             item->setData(Qt::UserRole, e.home);
             item->setData(Qt::UserRole + 1, e.place);
             item->setData(Qt::UserRole + 2, e.cc);
@@ -465,7 +472,15 @@ void Game::importNeighbourhood() {
 void Game::geographicTools(QPainter &p) {
     if (setup) {
 
-        btn(p, {W - 224, 15, 142, 38}, "Map packs", [this] { fetchProvince(); }, false, ILayers);
+        btn(
+            p, {W - 224, 15, 142, 38}, "Map packs",
+            [this] {
+                if (w.continental)
+                    offlineAtlas();
+                else
+                    fetchProvince();
+            },
+            false, ILayers);
         btn(p, {372, 15, 113, 38}, "Poland", [this] { switchMap(false); }, !w.continental, IMap);
         btn(
             p, {492, 15, 132, 38}, "World atlas", [this] { switchMap(true); }, w.continental, ILayers,
@@ -530,6 +545,12 @@ void Game::geographicTools(QPainter &p) {
         btn(p, {W - 67, top + 105, 43, 43}, "3D", [this] { showCity3D(); }, true, -1, "3D flyover  ·  F7");
 
     if (w.continental && w.settled && mpp < 4 && !terrain.inside(centre)) {
+        const bool installed = offline.available(w.countryCode(centre), geo::degrees(centre));
+        btn(
+            p, {W - 233, top + 3, 209, 39}, installed ? "Offline map · F9" : "Get area map · F9",
+            [this] { offlineAtlas(); }, installed, ILayers, "Offline buildings, streets and railways");
+        if (installed)
+            return;
         R area(W - 233, top + 53, 209, 39);
         btn(
             p, {W - 233, top + 104, 155, 42}, liveCity.enabled() ? "Stream on" : "Stream streets",
@@ -672,7 +693,7 @@ void Game::showTrade() {
     choose();
     d.exec();
 }
-void Game::fetchProvince() {
+void Game::fetchProvince(bool fromAtlas) {
     if (room.active()) {
         inform("Use Map packs on the start screen between sessions.");
         return;
@@ -680,6 +701,14 @@ void Game::fetchProvince() {
     Sheet d(this, "Poland · Map packs");
     const auto specs = bootstrap::provinces();
     auto status = d.label("", "metric");
+    if (!fromAtlas) {
+        auto jump = d.row();
+        auto maps = d.button(jump, "World atlas maps   ·   F9");
+        connect(maps, &QPushButton::clicked, &d, [&] {
+            d.accept();
+            offlineAtlas();
+        });
+    }
     d.label(
         "The core map includes ten city counties and Przeworsk county. Additional packs contain individual "
         "building footprints, reported floors and street axes. Only visible cells are loaded while playing.");

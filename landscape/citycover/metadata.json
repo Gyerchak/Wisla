@@ -1,0 +1,32 @@
+{
+  "dataset": "ESA WorldCover 2021 v200",
+  "source": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{}_Map.tif",
+  "source_cogs": 385,
+  "overview_factor": 8,
+  "source_blocks": 2379,
+  "block_bytes": 217665664,
+  "centres_sha256": "b6bb44031e20032a46ee5e146c2f414bdc943dd0761a52cbca590948f93943e8",
+  "shape": [
+    4719,
+    96,
+    96
+  ],
+  "classes": {
+    "10": 11076317,
+    "20": 486872,
+    "30": 7735351,
+    "40": 7516292,
+    "50": 11604790,
+    "60": 1486067,
+    "70": 309,
+    "80": 3374976,
+    "90": 192527,
+    "95": 69,
+    "100": 16734
+  },
+  "raw_bytes": 43490304,
+  "raw_sha256": "64986ac667fc5d3927b79c01602f11c8392204f09b5440bc123dbf7336f25185",
+  "file": "centres.qz",
+  "bytes": 7529868,
+  "sha256": "6e9d9e5cb784f74baaa655661b786d532f09becc9671558d1bef2981e36b2294"
+}

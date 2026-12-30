@@ -1,0 +1,227 @@
+{
+    "afghanistan": {
+        "buildingHits": 61,
+        "lineHits": 104,
+        "places": 104
+    },
+    "albania": {
+        "buildingHits": 141,
+        "lineHits": 154,
+        "places": 154
+    },
+    "algeria": {
+        "buildingHits": 326,
+        "lineHits": 347,
+        "places": 347
+    },
+    "andorra": {
+        "buildingHits": 15,
+        "lineHits": 15,
+        "places": 15
+    },
+    "armenia": {
+        "buildingHits": 442,
+        "lineHits": 442,
+        "places": 442
+    },
+    "azerbaijan": {
+        "buildingHits": 187,
+        "lineHits": 218,
+        "places": 218
+    },
+    "bosnia-herzegovina": {
+        "buildingHits": 249,
+        "lineHits": 269,
+        "places": 269
+    },
+    "bulgaria": {
+        "buildingHits": 275,
+        "lineHits": 291,
+        "places": 292
+    },
+    "canary-islands": {
+        "buildingHits": 104,
+        "lineHits": 105,
+        "places": 105
+    },
+    "croatia": {
+        "buildingHits": 732,
+        "lineHits": 757,
+        "places": 757
+    },
+    "cyprus": {
+        "buildingHits": 98,
+        "lineHits": 99,
+        "places": 99
+    },
+    "egypt": {
+        "buildingHits": 136,
+        "lineHits": 252,
+        "places": 252
+    },
+    "estonia": {
+        "buildingHits": 114,
+        "lineHits": 114,
+        "places": 114
+    },
+    "faroe-islands": {
+        "buildingHits": 21,
+        "lineHits": 22,
+        "places": 23
+    },
+    "georgia": {
+        "buildingHits": 164,
+        "lineHits": 180,
+        "places": 180
+    },
+    "guernsey-jersey": {
+        "buildingHits": 10,
+        "lineHits": 10,
+        "places": 10
+    },
+    "iceland": {
+        "buildingHits": 35,
+        "lineHits": 35,
+        "places": 35
+    },
+    "isle-of-man": {
+        "buildingHits": 6,
+        "lineHits": 6,
+        "places": 6
+    },
+    "israel-and-palestine": {
+        "buildingHits": 741,
+        "lineHits": 782,
+        "places": 782
+    },
+    "jordan": {
+        "buildingHits": 71,
+        "lineHits": 89,
+        "places": 89
+    },
+    "kazakhstan": {
+        "buildingHits": 269,
+        "lineHits": 290,
+        "places": 294
+    },
+    "kosovo": {
+        "buildingHits": 63,
+        "lineHits": 65,
+        "places": 65
+    },
+    "kyrgyzstan": {
+        "buildingHits": 79,
+        "lineHits": 83,
+        "places": 83
+    },
+    "latvia": {
+        "buildingHits": 110,
+        "lineHits": 110,
+        "places": 110
+    },
+    "lebanon": {
+        "buildingHits": 38,
+        "lineHits": 38,
+        "places": 38
+    },
+    "libya": {
+        "buildingHits": 108,
+        "lineHits": 117,
+        "places": 119
+    },
+    "liechtenstein": {
+        "buildingHits": 14,
+        "lineHits": 14,
+        "places": 14
+    },
+    "lithuania": {
+        "buildingHits": 114,
+        "lineHits": 114,
+        "places": 114
+    },
+    "luxembourg": {
+        "buildingHits": 146,
+        "lineHits": 146,
+        "places": 146
+    },
+    "macedonia": {
+        "buildingHits": 158,
+        "lineHits": 198,
+        "places": 198
+    },
+    "malta": {
+        "buildingHits": 68,
+        "lineHits": 68,
+        "places": 68
+    },
+    "mauritania": {
+        "buildingHits": 58,
+        "lineHits": 80,
+        "places": 84
+    },
+    "moldova": {
+        "buildingHits": 195,
+        "lineHits": 199,
+        "places": 199
+    },
+    "monaco": {
+        "buildingHits": 1,
+        "lineHits": 1,
+        "places": 1
+    },
+    "mongolia": {
+        "buildingHits": 49,
+        "lineHits": 53,
+        "places": 53
+    },
+    "montenegro": {
+        "buildingHits": 40,
+        "lineHits": 40,
+        "places": 40
+    },
+    "morocco": {
+        "buildingHits": 283,
+        "lineHits": 390,
+        "places": 391
+    },
+    "serbia": {
+        "buildingHits": 330,
+        "lineHits": 361,
+        "places": 361
+    },
+    "slovenia": {
+        "buildingHits": 298,
+        "lineHits": 301,
+        "places": 301
+    },
+    "sudan": {
+        "buildingHits": 77,
+        "lineHits": 100,
+        "places": 101
+    },
+    "syria": {
+        "buildingHits": 96,
+        "lineHits": 131,
+        "places": 131
+    },
+    "tajikistan": {
+        "buildingHits": 65,
+        "lineHits": 83,
+        "places": 84
+    },
+    "tunisia": {
+        "buildingHits": 239,
+        "lineHits": 288,
+        "places": 288
+    },
+    "turkmenistan": {
+        "buildingHits": 119,
+        "lineHits": 151,
+        "places": 151
+    },
+    "uzbekistan": {
+        "buildingHits": 132,
+        "lineHits": 142,
+        "places": 143
+    }
+}

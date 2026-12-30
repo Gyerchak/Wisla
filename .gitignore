@@ -27,3 +27,6 @@ __pycache__/
 /international/cache/
 /neighbourhoods/
 /vector-cache/
+
+/territory/installed/
+/territory/downloads/
