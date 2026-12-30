@@ -18,6 +18,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validate release input
+        shell: bash
+        run: bash packaging/release/check-version.sh
       - name: Install distribution build tools
         run: |
           sudo apt-get update

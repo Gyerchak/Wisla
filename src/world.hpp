@@ -208,6 +208,31 @@ struct FlowGraph {
     vector<vector<int>> adj;
     void build(const vector<Town> &towns, const vector<Project> &list);
     void flow(vector<Town> &towns, vector<Project> &list);
+
+    // Each origin retains a shortest-path tree, sharing common paths between
+    // destinations. Cache only the geometry and travel times, never the loads.
+    struct LinkTime {
+        double ride, wait;
+        int kind;
+        bool operator==(const LinkTime &) const = default;
+    };
+    struct Step {
+        int parent, edge;
+    };
+    struct Destination {
+        int id, branch;
+        double reach;
+        int mode;
+    };
+    struct Routes {
+        int origin;
+        vector<Step> tree;
+        vector<Destination> stops;
+    };
+    vector<Routes> routes;
+    vector<LinkTime> schedule;
+    vector<unsigned char> demandClass;
+    void itineraries(const vector<Town> &towns, const vector<Project> &list);
 };
 struct World {
     const Terrain &map;

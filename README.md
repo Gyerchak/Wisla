@@ -106,6 +106,6 @@ python3 settlements/verify.py
 python3 settlements/test_expand.py
 ```
 
-The 13 CTest suites cover geography, production, housing, government accounts, construction, transport, multiplayer, street details, 3D rendering, the world simulation and offscreen UI. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
+The 15 CTest suites cover geography, production, housing, government accounts, construction, transport, multiplayer, street details, 3D rendering, the world simulation and offscreen UI. Captures go to `scratch/ui/`. The GIS checks additionally require the original COP30 mosaic and source caches. See [verification](docs/verification.md), [geography credits](geography/README.md) and [implementation cells](docs/cells.md).
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Terrain produced using Copernicus WorldDEM-30. Land cover © ESA WorldCover project 2021. See [credits and licences](NOTICE.md) for all sources.

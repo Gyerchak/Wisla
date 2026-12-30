@@ -84,6 +84,9 @@ vector<std::pair<double, int>> FlowGraph::stops(const vector<Town> &towns, const
 void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
     nodes.clear();
     edges.clear();
+    routes.clear();
+    schedule.clear();
+    demandClass.clear();
     for (auto &t : towns)
         nodes.push_back(t.pos);
     auto node = [&](P p, double radius) {
@@ -176,6 +179,93 @@ void FlowGraph::build(const vector<Town> &towns, const vector<Project> &list) {
         adj[edges[i].b].push_back(i);
     }
 }
+void FlowGraph::itineraries(const vector<Town> &towns, const vector<Project> &list) {
+    // Travel plans depend on boarding, speed, route topology and whether a
+    // district qualifies as a destination or regional hub. Other population,
+    // policy and supply changes only affect demand and capacity.
+    vector<LinkTime> costs;
+    costs.reserve(edges.size());
+    for (const auto &e : edges) {
+        double speed = e.project < 0
+                           ? 32.
+                           : list[e.project].cruise() * std::array{.85, 1., 1.08}[list[e.project].service];
+        double wait = 0;
+        if (e.boarding >= 0 && list[e.boarding].kind != Road)
+            wait = 720. / list[e.boarding].frequency();
+        costs.push_back({e.km * 60 / speed, wait, e.project < 0 ? -1 : list[e.project].kind});
+    }
+    vector<unsigned char> classes(towns.size());
+    for (int i = 0; i < int(towns.size()); ++i)
+        if (!adj[i].empty())
+            classes[i] = towns[i].pop >= 80000 ? 2 : towns[i].pop >= 50 ? 1 : 0;
+    if (costs == schedule && classes == demandClass)
+        return;
+    schedule = std::move(costs);
+    demandClass = std::move(classes);
+    routes.clear();
+    using Pair = std::pair<double, int>;
+    vector<double> time(nodes.size());
+    vector<int> prev(nodes.size()), branch(nodes.size()), pending;
+    for (int source = 0; source < int(towns.size()); ++source) {
+        if (adj[source].empty())
+            continue;
+        std::fill(time.begin(), time.end(), 1e12);
+        std::fill(branch.begin(), branch.end(), -1);
+        time[source] = 0;
+        // Step zero represents the origin. Append parents before children so
+        // a reverse pass can aggregate all downstream requests exactly once.
+        branch[source] = 0;
+        Routes r{source, {{-1, -1}}, {}};
+        std::priority_queue<Pair, vector<Pair>, std::greater<Pair>> q;
+        q.emplace(0, source);
+        const bool hub = demandClass[source] == 2;
+        while (!q.empty() && (r.stops.size() < 12 || hub)) {
+            auto [d, n] = q.top();
+            q.pop();
+            if (d != time[n])
+                continue;
+            if (n != source && n < int(towns.size()) && demandClass[n] &&
+                (r.stops.size() < 12 || demandClass[n] == 2)) {
+                int u = n;
+                while (branch[u] < 0) {
+                    pending.push_back(u);
+                    const auto &e = edges[prev[u]];
+                    u = e.a == u ? e.b : e.a;
+                }
+                int parent = branch[u];
+                while (!pending.empty()) {
+                    int child = pending.back();
+                    pending.pop_back();
+                    branch[child] = int(r.tree.size());
+                    r.tree.push_back({parent, prev[child]});
+                    parent = branch[child];
+                }
+                std::array<double, Ship + 1> distances{};
+                for (int at = parent; at; at = r.tree[at].parent) {
+                    int edge = r.tree[at].edge;
+                    int mode = schedule[edge].kind;
+                    if (mode >= 0)
+                        distances[mode] += edges[edge].km;
+                }
+                int mode =
+                    int(std::max_element(distances.begin() + Road, distances.end()) - distances.begin());
+                r.stops.push_back({n, parent, 1 / (1 + d / 34.), mode});
+            }
+            for (int idx : adj[n]) {
+                const auto &e = edges[idx];
+                int next = e.a == n ? e.b : e.a;
+                double alt = d + schedule[idx].ride + (n == e.a ? schedule[idx].wait : 0.);
+                if (alt < time[next]) {
+                    time[next] = alt;
+                    prev[next] = idx;
+                    q.emplace(alt, next);
+                }
+            }
+        }
+        if (!r.stops.empty())
+            routes.push_back(std::move(r));
+    }
+}
 void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
     connections.clear();
     for (auto &t : towns) {
@@ -187,73 +277,35 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
     }
     for (auto &e : edges)
         e.load = e.tons = 0;
-    using Pair = std::pair<double, int>;
-    vector<double> time(nodes.size());
-    vector<int> prev(nodes.size());
-    // Retain every itinerary until aggregate demand is known, then ration capacity
-    // using the busiest section along its actual path. No unserved trip earns income.
-    struct Request {
-        int from, to;
-        double people, tons, access;
-        vector<int> path;
+    itineraries(towns, list);
+    struct Traffic {
+        double people = 0, tons = 0, passengerShare = 1, goodsShare = 1;
     };
-    vector<Request> requests;
-    // District flows use nearby centres. Major hubs also exchange long-haul trips.
-    for (int i = 0; i < int(towns.size()); i++) {
-        auto &t = towns[i];
-        if (adj[i].empty())
-            continue;
-        std::fill(time.begin(), time.end(), 1e12);
-        time[i] = 0;
-        prev[i] = -1;
-        std::priority_queue<Pair, vector<Pair>, std::greater<Pair>> q;
-        q.emplace(0, i);
-        int targets = 0;
-        bool hub = t.pop >= 80000;
-        while (!q.empty() && (targets < 12 || hub)) {
-            auto [d, n] = q.top();
-            q.pop();
-            if (d != time[n])
-                continue;
-            if (n != i && n < int(towns.size()) && towns[n].pop >= 50 &&
-                (targets < 12 || towns[n].pop >= 80000)) {
-                auto &dest = towns[n];
-                targets++;
-                double reach = 1 / (1 + d / 34.);
-                double access = reach * std::min(1., .18 + dest.pop / 42000.);
-                double people =
-                    .014 * std::sqrt(t.pop * dest.pop) * reach * (1 + .15 * std::min(t.units[Station], 4.));
-                double tons = t.delivery *
-                              (t.pop * .0007 + t.units[Mill] * 45 + t.units[Farm] * (12 + 55 * t.crop)) *
-                              reach;
-                requests.push_back({i, n, people, tons, access, {}});
-                for (int u = n; u != i;) {
-                    requests.back().path.push_back(prev[u]);
-                    auto &e = edges[prev[u]];
-                    e.load += people;
-                    e.tons += tons;
-                    u = e.a == u ? e.b : e.a;
-                }
-            }
-            for (int idx : adj[n]) {
-                auto &e = edges[idx];
-                int next = e.a == n ? e.b : e.a;
-                double speed = e.project < 0 ? 32.
-                                             : list[e.project].cruise() *
-                                                   std::array{.85, 1., 1.08}[list[e.project].service];
-                double wait = 0;
-                if (e.boarding >= 0 && n == e.a) {
-                    const auto &line = list[e.boarding];
-                    if (line.kind != Road)
-                        wait = 720. / line.frequency();
-                }
-                double alt = d + e.km * 60 / speed + wait;
-                if (alt < time[next]) {
-                    time[next] = alt;
-                    prev[next] = idx;
-                    q.emplace(alt, next);
-                }
-            }
+    vector<Traffic> loads;
+    // Calculate requested section loads with no duplicated paths. Keep each
+    // movement in original origin/destination order for freight dispatch.
+    for (const auto &r : routes) {
+        const auto &t = towns[r.origin];
+        loads.assign(r.tree.size(), {});
+        for (const auto &stop : r.stops) {
+            const auto &dest = towns[stop.id];
+            double people =
+                .014 * std::sqrt(t.pop * dest.pop) * stop.reach * (1 + .15 * std::min(t.units[Station], 4.));
+            double tons = t.delivery *
+                          (t.pop * .0007 + t.units[Mill] * 45 + t.units[Farm] * (12 + 55 * t.crop)) *
+                          stop.reach;
+            connections.push_back({r.origin, stop.id, people, tons, stop.mode});
+            loads[stop.branch].people += people;
+            loads[stop.branch].tons += tons;
+        }
+        for (int i = int(r.tree.size()) - 1; i > 0; --i) {
+            auto [parent, edge] = r.tree[i];
+            auto &e = edges[edge];
+            const auto &demand = loads[i];
+            e.load += demand.people;
+            e.tons += demand.tons;
+            loads[parent].people += demand.people;
+            loads[parent].tons += demand.tons;
         }
     }
     vector<double> capacity(edges.size(), 1.), goods(edges.size(), 1.);
@@ -285,31 +337,44 @@ void FlowGraph::flow(vector<Town> &towns, vector<Project> &list) {
         p.peak = std::max(p.peak, (e.load + 2 * e.tons) / p.capacity);
         p.served = std::min({p.served, capacity[idx], goods[idx]});
     }
-    for (auto &r : requests) {
-        double delivered = 1, deliveredGoods = 1;
-        for (int i : r.path) {
-            delivered = std::min(delivered, capacity[i]);
-            deliveredGoods = std::min(deliveredGoods, goods[i]);
+    size_t cursor = 0;
+    for (const auto &r : routes) {
+        loads.assign(r.tree.size(), {});
+        for (size_t i = 1; i < r.tree.size(); ++i) {
+            auto [parent, edge] = r.tree[i];
+            loads[i].passengerShare = std::min(loads[parent].passengerShare, capacity[edge]);
+            loads[i].goodsShare = std::min(loads[parent].goodsShare, goods[edge]);
         }
-        auto &t = towns[r.from];
-        t.activity += r.people * delivered;
-        t.exported += r.tons * deliveredGoods;
-        auto &dst = towns[r.to];
-        if (dst.nation != t.nation) {
-            t.shipments += r.tons * deliveredGoods;
-            dst.imports += r.tons * deliveredGoods;
-        }
-        std::array<double, Ship + 1> distances{};
-        for (int index : r.path)
-            if (auto &e = edges[index]; e.project >= 0) {
-                auto &project = list[e.project];
-                distances[project.kind] += e.km;
-                project.passengerKm += e.km * r.people * delivered;
-                project.tonneKm += e.km * r.tons * deliveredGoods;
+        auto &t = towns[r.origin];
+        for (const auto &stop : r.stops) {
+            auto &dst = towns[stop.id];
+            auto &use = loads[stop.branch];
+            auto &trip = connections[cursor++];
+            trip.trips *= use.passengerShare;
+            trip.goods *= use.goodsShare;
+            t.activity += trip.trips;
+            t.exported += trip.goods;
+            if (dst.nation != t.nation) {
+                t.shipments += trip.goods;
+                dst.imports += trip.goods;
             }
-        int mode = int(std::max_element(distances.begin() + Road, distances.end()) - distances.begin());
-        connections.push_back({r.from, r.to, r.people * delivered, r.tons * deliveredGoods, mode});
-        t.access += r.access * delivered;
+            use.people += trip.trips;
+            use.tons += trip.goods;
+            t.access += stop.reach * std::min(1., .18 + dst.pop / 42000.) * use.passengerShare;
+        }
+        // Revenue reflects actual served journeys on every travelled section.
+        for (int i = int(r.tree.size()) - 1; i > 0; --i) {
+            auto [parent, edge] = r.tree[i];
+            const auto &e = edges[edge];
+            const auto &use = loads[i];
+            if (e.project >= 0) {
+                auto &line = list[e.project];
+                line.passengerKm += e.km * use.people;
+                line.tonneKm += e.km * use.tons;
+            }
+            loads[parent].people += use.people;
+            loads[parent].tons += use.tons;
+        }
     }
     for (auto &p : list)
         if (route(p.kind)) {

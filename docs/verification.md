@@ -2,13 +2,19 @@
 
 ## 0.4.0 continental release
 
-On 30 December 2026 the native release build passed 13 CTest suites on Linux. Tests run on isolated game saves. The atlas test checks links and construction across the map, country population totals, jurisdiction assignment, balanced cross-border moves, country-specific spending and planning, and byte-serialized save restoration. The TCP scenarios include eight seats in the Polish room and Warsaw, Berlin and Ulaanbaatar in the atlas. The latter builds on each client, then uses a host railway and checks synchronized supply and national planning. This is a local socket test, not a wide-area latency test.
+On 30 December 2026 the native release build passed 15 CTest suites on Linux. Tests run on isolated game saves. The atlas test checks links and construction across the map, country population totals, jurisdiction assignment, balanced cross-border moves, country-specific spending and planning, and byte-serialized save restoration. The TCP scenarios include eight seats in the Polish room and Warsaw, Berlin and Ulaanbaatar in the atlas. The latter builds on each client, then uses a host railway and checks synchronized supply and national planning. This is a local socket test, not a wide-area latency test.
 
 The initial atlas has 7,922 district economies and 10,823 accounts including the shared works fund. Grid verification covers all 380 Polish counties. The national importer regenerated each of the 369 new counties from both original layers and compared all four output files. The housing check joins all 3,203 districts and the world test independently verifies the statistical totals. The local view tests include Warsaw, Szczecin, Przeworsk and five foreign centres. The interaction test also switches maps, disambiguates Nowa Wieś, finds Ulaanbaatar, checks pointer-anchored zoom and saves, and renders local 3D views.
 
 The 0.4.0 prototype initially rejected an atlas snapshot after a round trip through Qt 6.12.1 JSON. One foreign county lookup failed with mixed character encodings among adjacent keys. Region and county identifiers in [the importer](../src/atlas.cpp) now use percent-encoded ASCII while preserving the original labels. [The atlas test](../tests/atlas.cpp) checks the affected Russian district after serialization. [The previous release](https://github.com/Gyerchak/Wisla/releases/tag/v0.3.0) had no continental atlas.
 
 A second run using the exported packs built housing in all 76 territory groups on both populated and empty maps and advanced each world for ten years. A [pair of overlapping Madeira locations](../atlas/README.md#shared-coordinates-on-madeira) originally sent both players to one budget. The regression test now checks each of the 4,719 centre points against its own local government and checks construction under every national government.
+
+### Transport throughput
+
+[The 193-project fixture](../tests/stress.cpp) joins 190 centres in 76 territories with a synthetic set of connections, plus the four starter routes. It raises funding only in the test. The same 312,942 directed movements took an average of 387 ms per month on the original solver at f0f1a38 and 27.5 ms on the shared-path solver in one pair of 12-month GCC release runs on this Linux PC. The measurement excludes loading, initial graph construction, drawing and save restoration. Other maps and devices can differ. The timed run checks balanced shipments and moves and verifies the save after reloading it.
+
+The solver shares path segments between destinations, recalculates loads and priorities every step, and refreshes the itinerary cache when network geometry, schedule, speed or population thresholds change. A separate local comparison against the earlier solver matched 60 cases at relative tolerance 1e-8. [The regression fixture](../tests/flow.cpp) compares live cache updates against a new graph in those scenarios. The ordering of floating-point additions changed, so exact save bytes can differ between solver versions.
 
 ## 0.3.0 multiplayer release
 
