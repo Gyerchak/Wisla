@@ -8,6 +8,8 @@ The initial atlas has 7,922 district economies and 10,823 accounts including the
 
 The 0.4.0 prototype initially rejected an atlas snapshot after a round trip through Qt 6.12.1 JSON. One foreign county lookup failed with mixed character encodings among adjacent keys. Region and county identifiers in [the importer](../src/atlas.cpp) now use percent-encoded ASCII while preserving the original labels. [The atlas test](../tests/atlas.cpp) checks the affected Russian district after serialization. [The previous release](https://github.com/Gyerchak/Wisla/releases/tag/v0.3.0) had no continental atlas.
 
+A second run using the exported packs built housing in all 76 territory groups on both populated and empty maps and advanced each world for ten years. A [pair of overlapping Madeira locations](../atlas/README.md#shared-coordinates-on-madeira) originally sent both players to one budget. The regression test now checks each of the 4,719 centre points against its own local government and checks construction under every national government.
+
 ## 0.3.0 multiplayer release
 
 The C++ test suite includes eight players on local TCP sockets, area and clock restrictions, wrong room codes, occupancy conflicts, grants, private city workload, shared passenger and freight flow, an international train alignment, disconnection, restoring checkpoints and room capacity. The offscreen interface test opens the lobby, starts a loopback host and guest, places a guest building and builds a host link. No physical two-device or remote VPN test was performed. The generated multiplayer PNGs could not be inspected with /rea and were reviewed visually.

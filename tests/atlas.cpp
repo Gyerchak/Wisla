@@ -31,6 +31,7 @@ int main() {
     CHECK(a.nations.size() >= 76 && a.hubs.size() > 4600 && a.places.size() > 115000);
     int misplaced = 0;
     for (const auto &site : a.hubs) {
+        CHECK(w.municipalCode(site.pos) == site.code && w.dryLand(site.pos));
         if (w.countryCode(site.pos) != site.country) {
             if (misplaced++ < 12)
                 std::cerr << site.name.toStdString() << " expected " << site.country.toStdString() << " got "
@@ -56,8 +57,8 @@ int main() {
     w.assess();
     Project lot;
     lot.kind = Housing;
-    for (QString cc : {"FR", "PL", "IS", "GB", "MT", "ES", "NO", "GR", "RU", "GE", "AM", "TR",
-                       "TN", "EG", "MA", "KZ", "MN", "UZ", "SY", "CY", "IT", "AF", "AZ"}) {
+    for (const auto &nation : a.nations) {
+        const auto cc = nation.code;
         lot.line = {city(cc)};
         auto error = w.build(lot);
         if (!error.isEmpty())
@@ -98,11 +99,13 @@ int main() {
     CHECK(w.budgetIndex.contains("RU.73.Bugul%27minskiy%20Rayon"));
     w.reset(false, false, false, true);
     CHECK(w.pop == 0 && w.projects.size() == 4);
-    for (QString cc : {"DZ", "LV", "ME", "VA", "UZ", "RU", "MN", "TR"}) {
+    for (const auto &nation : a.nations) {
+        const auto cc = nation.code;
         auto pos = city(cc);
         CHECK(w.playable(pos));
         lot.line = {pos};
         CHECK(w.build(lot).isEmpty());
+        CHECK(w.towns[w.projects.back().owner].nation == cc);
     }
     w.tick();
     CHECK(w.pop > 0);

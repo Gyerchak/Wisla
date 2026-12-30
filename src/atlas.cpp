@@ -195,6 +195,10 @@ Atlas::Atlas() {
                 if (id == "2028462" && aliases[h.code].contains("|ulaanbaatar|"))
                     h.name = "Ulaanbaatar";
                 h.pos = project({city["lon"].toDouble(), city["lat"].toDouble()});
+                // GeoNames gives São Roque and Corujeira de Dentro one point.
+                // Use the parish position for São Roque (Wikidata Q2652635).
+                if (h.code == "PT-2263228")
+                    h.pos = project({-16.926805555556, 32.670027777778});
                 h.people = h.population = city["pop"].toInt();
                 // Region and county codes can include names. Keep the keys in saves
                 // and LAN snapshots ASCII across Qt JSON encodings. Preserve display names.

@@ -18,6 +18,10 @@ This snapshot has 76 countries and territory groups. It uses WGS84 longitude fir
 
 `polish.json` contains 51,193 additional official locality markers from the [GUGiK PRNG export of 23 December 2026](../settlements/README.md). Each has a PRNG identifier, name, WGS84 position and the exact simulation district TERYT code. Mixed areas use the rural suffix 5. The importer takes official villages, settlements, colonies, forest settlements, standalone hamlets and estates. It excludes subordinate place parts, one unmatched record and the 2,177 points already used for the rural dataset. Ten sites plot outside their own generalized PRG municipal polygons. The verifier reports these IDs. Their original coordinates and registry assignments are retained. The labels carry no population counts and should not be added as independent residents.
 
+## Shared coordinates on Madeira
+
+Two GeoNames records, São Roque (2263228) and Corujeira de Dentro (2268937), share the same coordinates. The game places São Roque at the parish position from [Wikidata Q2652635, revision 2576550340](https://www.wikidata.org/w/index.php?title=Q2652635&oldid=2576550340), 32.67002778° N, 16.92680556° W. This CC0 record links both the parish and settlement IDs. The other marker keeps the original location. Both locations are inside the existing high-resolution terrain window. Source tables preserve the original coordinates.
+
 ## Rebuild
 
 Run from this directory with Python, curl and GDAL Python bindings with GEOS. The importer reads cached sources, so inspect downloaded archives before extraction. No raw archives are needed at game startup.
@@ -27,6 +31,7 @@ python3 fetch.py
 python3 build.py
 # Needs ../settlements/raw/prng.zip from the settlements pipeline
 python3 administrative.py
+python3 aliases.py
 python3 verify.py
 sha256sum --check SHA256SUMS
 ```
